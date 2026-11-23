@@ -39,7 +39,11 @@ function collapseBlankLines(md: string): string {
 }
 
 export function joinMarkdown(env: Omit<MarkdownEnvelope, 'body'>, body: string): string {
-  const text = collapseBlankLines(body).trim()
+  // Blank lines left at the very end (Enter pressed past the last line) aren't worth saving.
+  const text = collapseBlankLines(body)
+    .trim()
+    .replace(/(?:^|\n+)(?:&nbsp;\n*)+$/, '')
+    .trimEnd()
   // Front matter already ends with a newline; don't add a blank line when there's no body.
   let out = env.frontMatter + (text ? text + '\n' : env.frontMatter ? '' : '\n')
   if (env.crlf) out = out.replace(/\n/g, '\r\n')

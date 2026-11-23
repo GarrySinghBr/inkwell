@@ -410,7 +410,7 @@ button {
 }
 
 .prose p {
-  margin: 0 0 0.9em;
+  margin: 0; /* Enter moves to the next line, like Google Docs; press it twice for a gap */
 }
 
 .prose h1,
@@ -492,7 +492,7 @@ button {
 .prose ul,
 .prose ol {
   padding-left: 1.5em;
-  margin: 0 0 0.9em;
+  margin: 0;
 }
 
 .prose li > p {

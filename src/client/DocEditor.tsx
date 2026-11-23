@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { api, ConflictError, MissingError, type LoadedDoc } from './api'
 import { joinMarkdown, splitMarkdown, type MarkdownEnvelope } from './markdown'
+import { BlankLineParagraph } from './paragraph'
 import { SlashCommand } from './SlashCommand'
 import { CommentRail } from './comments/CommentRail'
 import { CommentsPanel } from './comments/CommentsPanel'
@@ -154,7 +155,9 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
         // Don't add an empty paragraph after a final heading, table or code block. A new line
         // appears only when you press Enter (or arrow down out of a block at the end).
         trailingNode: false,
+        paragraph: false, // replaced by BlankLineParagraph
       }),
+      BlankLineParagraph,
       Markdown.configure({ indentation: { style: 'space', size: 2 } }),
       TaskList,
       TaskItem.configure({ nested: true }),

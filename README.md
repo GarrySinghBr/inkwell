@@ -42,6 +42,7 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
 - **Formatted / Markdown toggle** in the top bar: switch to the file's plain Markdown text, edit it
   directly (saved exactly as typed), and switch back
 - **Block-type dropdown** in the top bar (Text, Heading 1–4, lists, quote, code), like Google Docs
+- **Enter moves to the next line** with no gap, like Google Docs; press it twice for a blank line
 - Markdown shortcuts as you type (`## ` for headings, `- ` for lists, `**bold**`, and so on)
 - A selection menu for bold, italic, strikethrough, code, links, headings and quotes
 - Task lists, tables, code blocks, blockquotes
@@ -93,6 +94,9 @@ your first edit (opening a file never rewrites it):
 - Table columns are padded to line up
 - `*italic*` and `_italic_` both come out as one style
 - Raw `<angle brackets>` in text are saved as `&lt;angle brackets&gt;`
+- Each line you start with Enter is its own Markdown paragraph (a blank line apart in the file).
+  A blank line you add on purpose is saved as `&nbsp;`, since Markdown would otherwise drop it;
+  GitHub shows it as an empty line too
 
 ## Roadmap
 
