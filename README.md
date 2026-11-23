@@ -76,10 +76,3 @@ The dev server edits docs in `.inkwell-dev/docs`, which git ignores. Set `INKWEL
 another folder.
 
 The server is in `src/server` (Hono) and the editor is in `src/client` (React and TipTap).
-
-## Not done yet
-
-- Renaming docs and searching across them
-- Reloading the sidebar when files change outside Inkwell
-- Editing a comment after posting it
-- An outline and a word count
