@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import { configPath, defaultDocsFolder, listFolders, loadConfig, prepareFolder, saveConfig } from './config.js'
 import {
+  assertDocExists,
   createDoc,
   HttpError,
   listDocs,
@@ -111,6 +112,7 @@ export function createApp({ root: startRoot, clientDir, initialDoc: startDoc }: 
     const body = await c.req.json<{ path?: string; threads?: unknown }>()
     const abs = resolveDocPath(root, body.path)
     if (!Array.isArray(body.threads)) throw new HttpError(400, 'Missing threads')
+    await assertDocExists(abs)
     await writeComments(abs, body.threads)
     return c.json({ ok: true })
   })

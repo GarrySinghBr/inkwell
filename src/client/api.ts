@@ -20,6 +20,9 @@ export interface LoadedDoc {
 
 export class ConflictError extends Error {}
 
+/** The file isn't there any more (deleted or moved outside Inkwell). */
+export class MissingError extends Error {}
+
 export interface Settings {
   /** Where `inkwell` opens with no path, and where new docs go after you pick it. */
   docsFolder: string
@@ -67,6 +70,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   if (res.status === 409) throw new ConflictError('File changed on disk')
   const body = await res.json().catch(() => ({}))
+  if (res.status === 404) throw new MissingError(body.error ?? 'File not found')
   if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
   return body as T
 }

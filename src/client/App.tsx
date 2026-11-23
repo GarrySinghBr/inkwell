@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, Check, FilePlus2, FileText, Loader2, PanelLeft, PenLine, Settings as SettingsIcon } from 'lucide-react'
+import {
+  AlertCircle,
+  Check,
+  FilePlus2,
+  FileText,
+  FileX2,
+  Loader2,
+  PanelLeft,
+  PenLine,
+  Settings as SettingsIcon,
+} from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 import { api, type LoadedDoc, type Workspace } from './api'
 import { BlockPicker } from './BlockPicker'
@@ -273,6 +283,7 @@ function StatusPill({ status }: { status: SaveStatus }) {
     unsaved: { icon: <span className="dot" />, text: 'Edited' },
     error: { icon: <AlertCircle size={14} />, text: "Couldn't save" },
     conflict: { icon: <AlertCircle size={14} />, text: 'Changed on disk' },
+    deleted: { icon: <FileX2 size={14} />, text: 'Deleted' },
   }[status]
   return (
     <div className={`status status-${status}`} aria-live="polite">

@@ -286,7 +286,8 @@ button {
 }
 
 .status-error,
-.status-conflict {
+.status-conflict,
+.status-deleted {
   color: var(--danger);
 }
 
@@ -1465,3 +1466,4 @@ kbd {
   line-height: 1.7;
   tab-size: 2;
 }
+

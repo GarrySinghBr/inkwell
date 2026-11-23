@@ -19,7 +19,7 @@ import {
   Quote,
   Strikethrough,
 } from 'lucide-react'
-import { api, ConflictError, type LoadedDoc } from './api'
+import { api, ConflictError, MissingError, type LoadedDoc } from './api'
 import { joinMarkdown, splitMarkdown, type MarkdownEnvelope } from './markdown'
 import { SlashCommand } from './SlashCommand'
 import { CommentRail } from './comments/CommentRail'
@@ -30,7 +30,7 @@ import { useComments } from './comments/useComments'
 /** Below this width there's no room beside the text, so comments live in the slide-out panel. */
 const RAIL_MIN_WIDTH = 860
 
-export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'conflict'
+export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'conflict' | 'deleted'
 
 /** 'rich': the formatted editor. 'source': the file's plain Markdown text. */
 export type ViewMode = 'rich' | 'source'
@@ -114,8 +114,12 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
         else scheduleSave()
       })
       .catch((err) => {
-        setStatus(err instanceof ConflictError ? 'conflict' : 'error')
-        if (!(err instanceof ConflictError)) console.error(err)
+        if (err instanceof ConflictError) setStatus('conflict')
+        else if (err instanceof MissingError) setStatus('deleted')
+        else {
+          setStatus('error')
+          console.error(err)
+        }
       })
       .finally(() => {
         inflight.current = null
@@ -131,7 +135,7 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
   // Latest-closure handle for the editor callback, which TipTap captures once.
   const onChange = useRef(() => {})
   onChange.current = () => {
-    if (status === 'conflict') return
+    if (status === 'conflict' || status === 'deleted') return
     if (currentMarkdown() === lastSaved.current) {
       window.clearTimeout(timer.current)
       setStatus('saved')
@@ -271,6 +275,16 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
             </button>
             <button className="btn btn-primary" onClick={() => void save(true)}>
               Keep mine
+            </button>
+          </div>
+        </div>
+      )}
+      {status === 'deleted' && (
+        <div className="banner" role="alert">
+          <span>This file was deleted outside Inkwell. Your text is still here.</span>
+          <div className="banner-actions">
+            <button className="btn btn-primary" onClick={() => void save(true)}>
+              Save it again
             </button>
           </div>
         </div>

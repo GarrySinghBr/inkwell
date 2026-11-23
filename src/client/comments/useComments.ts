@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { Editor } from '@tiptap/react'
-import { api, type Thread } from '../api'
+import { api, MissingError, type Thread } from '../api'
 import { anchorFor, buildIndex, locate } from './anchor'
 import {
   commentsKey,
@@ -78,6 +78,7 @@ export function useComments({ editor, docPath, controller, wide, enabled, onOpen
       lastSaved.current = json
       setError(null)
     } catch (err) {
+      if (err instanceof MissingError) return // the doc itself is gone; the editor says so
       console.error(err)
       setError("Couldn't save comments. They're still here; Inkwell will retry on your next change.")
     }

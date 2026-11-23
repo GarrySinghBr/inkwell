@@ -93,13 +93,24 @@ export async function writeDoc(
         if (onDisk !== content) throw new HttpError(409, 'File changed on disk since it was opened')
       }
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+      // Deleted (or moved) since it was opened: don't quietly recreate it.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'This file was deleted')
+      throw err
     }
   }
 
   await atomicWrite(abs, content)
   const stat = await fs.stat(abs)
   return { mtime: stat.mtimeMs }
+}
+
+/** Throw 404 unless the doc exists (comments can't be saved for a deleted doc). */
+export async function assertDocExists(abs: string): Promise<void> {
+  try {
+    await fs.stat(abs)
+  } catch {
+    throw new HttpError(404, 'This file was deleted')
+  }
 }
 
 /** Turn a title into a file name: "Auth redesign" → "auth-redesign". */
