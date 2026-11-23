@@ -9,7 +9,8 @@ export interface MarkdownEnvelope {
   crlf: boolean
 }
 
-const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/
+// Includes any blank lines after the closing ---, so the gap before the body is kept as written.
+const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/
 
 export function splitMarkdown(raw: string): MarkdownEnvelope {
   const crlf = /\r\n/.test(raw)
@@ -38,7 +39,9 @@ function collapseBlankLines(md: string): string {
 }
 
 export function joinMarkdown(env: Omit<MarkdownEnvelope, 'body'>, body: string): string {
-  let out = env.frontMatter + collapseBlankLines(body).trim() + '\n'
+  const text = collapseBlankLines(body).trim()
+  // Front matter already ends with a newline; don't add a blank line when there's no body.
+  let out = env.frontMatter + (text ? text + '\n' : env.frontMatter ? '' : '\n')
   if (env.crlf) out = out.replace(/\n/g, '\r\n')
   return out
 }
