@@ -104,6 +104,17 @@ export async function writeDoc(
   return { mtime: stat.mtimeMs }
 }
 
+/** Delete a doc and its comments file. */
+export async function deleteDoc(abs: string): Promise<void> {
+  try {
+    await fs.rm(abs)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'File not found')
+    throw err
+  }
+  await fs.rm(commentsPathFor(abs), { force: true })
+}
+
 /** Throw 404 unless the doc exists (comments can't be saved for a deleted doc). */
 export async function assertDocExists(abs: string): Promise<void> {
   try {

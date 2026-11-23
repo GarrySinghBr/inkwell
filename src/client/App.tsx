@@ -9,10 +9,13 @@ import {
   PanelLeft,
   PenLine,
   Settings as SettingsIcon,
+  Trash2,
 } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
-import { api, type LoadedDoc, type Workspace } from './api'
+import { api, type DocInfo, type LoadedDoc, type Workspace } from './api'
 import { BlockPicker } from './BlockPicker'
+import { ContextMenu } from './ContextMenu'
+import { DeleteDocDialog } from './DeleteDocDialog'
 import { DocEditor, type SaveStatus, type ViewMode } from './DocEditor'
 import { NewDocDialog } from './NewDocDialog'
 import { SettingsDialog } from './SettingsDialog'
@@ -49,6 +52,8 @@ export function App() {
   const [dialog, setDialog] = useState<'new' | 'settings' | null>(null)
   const [justCreated, setJustCreated] = useState<string | null>(null)
   const [mode, setMode] = useState<ViewMode>('rich')
+  const [menu, setMenu] = useState<{ x: number; y: number; file: DocInfo } | null>(null)
+  const [deleting, setDeleting] = useState<DocInfo | null>(null)
 
   const setCommentCount = useCallback((path: string, open: number) => {
     setWorkspace((ws) =>
@@ -132,6 +137,29 @@ export function App() {
     history.replaceState(null, '', pick ? `?doc=${encodeURIComponent(pick)}` : location.pathname)
   }
 
+  /** Delete a doc from disk. If it's open, close it first without saving, so nothing writes it back. */
+  const deleteDoc = async (file: DocInfo) => {
+    const wasOpen = file.path === current
+    if (wasOpen) {
+      setLoaded(null)
+      setCurrent(null)
+    }
+    try {
+      await api.deleteDoc(file.path)
+    } catch (err) {
+      if (wasOpen) setCurrent(file.path)
+      throw err
+    }
+    setDeleting(null)
+    const ws = await refreshWorkspace()
+    if (wasOpen) {
+      const next = ws.files[0]?.path ?? null
+      setCurrent(next)
+      setLoadVersion((v) => v + 1)
+      history.replaceState(null, '', next ? `?doc=${encodeURIComponent(next)}` : location.pathname)
+    }
+  }
+
   const openDoc = useCallback(
     async (path: string, push = true) => {
       if (path === current) return
@@ -185,7 +213,14 @@ export function App() {
               return (
                 <button
                   key={f.path}
-                  className={`file-item ${f.path === current ? 'is-active' : ''}`}
+                  className={`file-item ${f.path === current ? 'is-active' : ''}${menu?.file.path === f.path ? ' is-menu' : ''}`}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    // From the keyboard (Shift+F10 / Menu key) there's no pointer position.
+                    const r = e.currentTarget.getBoundingClientRect()
+                    const fromKeys = e.clientX === 0 && e.clientY === 0
+                    setMenu({ x: fromKeys ? r.left + 24 : e.clientX, y: fromKeys ? r.bottom : e.clientY, file: f })
+                  }}
                   onClick={() => void openDoc(f.path)}
                   title={f.path}
                 >
@@ -261,6 +296,25 @@ export function App() {
 
       {dialog === 'new' && workspace && (
         <NewDocDialog workspace={workspace} onClose={() => setDialog(null)} onCreated={(p) => void onCreated(p)} />
+      )}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: 'Open', icon: <FileText size={15} />, onSelect: () => void openDoc(menu.file.path) },
+            { label: 'Delete…', icon: <Trash2 size={15} />, danger: true, onSelect: () => setDeleting(menu.file) },
+          ]}
+        />
+      )}
+      {deleting && workspace && (
+        <DeleteDocDialog
+          file={deleting}
+          folder={workspace.root}
+          onClose={() => setDeleting(null)}
+          onConfirm={() => deleteDoc(deleting)}
+        />
       )}
       {dialog === 'settings' && (
         <SettingsDialog

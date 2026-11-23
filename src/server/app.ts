@@ -5,6 +5,7 @@ import { configPath, defaultDocsFolder, listFolders, loadConfig, prepareFolder, 
 import {
   assertDocExists,
   createDoc,
+  deleteDoc,
   HttpError,
   listDocs,
   readComments,
@@ -68,6 +69,12 @@ export function createApp({ root: startRoot, clientDir, initialDoc: startDoc }: 
     const baseMtime = typeof body.baseMtime === 'number' ? body.baseMtime : null
     const result = await writeDoc(abs, body.content, baseMtime)
     return c.json({ path: toRel(root, abs), ...result })
+  })
+
+  app.delete('/api/doc', async (c) => {
+    const body = await c.req.json<{ path?: string }>()
+    await deleteDoc(resolveDocPath(root, body.path))
+    return c.json({ ok: true })
   })
 
   app.post('/api/doc', async (c) => {

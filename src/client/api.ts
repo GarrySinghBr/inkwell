@@ -82,6 +82,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 export const api = {
+  deleteDoc: (path: string) => request<{ ok: true }>('/api/doc', json('DELETE', { path })),
   createDoc: (title: string, template: TemplateId) =>
     request<{ path: string }>('/api/doc', json('POST', { title, template })),
   settings: () => request<Settings>('/api/settings'),

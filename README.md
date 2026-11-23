@@ -28,6 +28,9 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
   **Design doc** (a template with summary, goals, proposal, alternatives, risks and rollout).
   The file is named from the title (`Auth redesign` → `auth-redesign.md`, or `-2` if that's taken)
   and saved in the folder you're viewing
+- **Delete a doc:** right-click it in the sidebar and choose **Delete…**. The dialog asks twice
+  (Delete, then Delete permanently) before removing the file and its comments from the folder.
+  It can't be undone
 - If a doc is deleted outside Inkwell while it's open, Inkwell stops saving it and says so,
   rather than quietly recreating the file; **Save it again** brings it back
 - Settings live in `~/.inkwell/config.json`. Theme (System, Light, Dark) is in Settings too
