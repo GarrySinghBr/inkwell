@@ -1,7 +1,9 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { Hono } from 'hono'
+import { configPath, defaultDocsFolder, listFolders, loadConfig, prepareFolder, saveConfig } from './config.js'
 import {
+  createDoc,
   HttpError,
   listDocs,
   readComments,
@@ -11,6 +13,7 @@ import {
   writeComments,
   writeDoc,
 } from './files.js'
+import { TEMPLATES } from './templates.js'
 
 export interface AppOptions {
   /** Absolute path of the folder whose Markdown files Inkwell edits. */
@@ -21,13 +24,29 @@ export interface AppOptions {
   initialDoc?: string
 }
 
-export function createApp({ root, clientDir, initialDoc }: AppOptions) {
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+export function createApp({ root: startRoot, clientDir, initialDoc: startDoc }: AppOptions) {
   const app = new Hono()
+  // The folder being edited. Settings can switch it to another folder while running.
+  let root = startRoot
+  let initialDoc = startDoc
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status)
     console.error(err)
     return c.json({ error: 'Internal error' }, 500)
+  })
+
+  // Only this machine's browser may use the API: refuse other host names (DNS rebinding), and
+  // require JSON for writes so a web page can't send a "simple" cross-site POST.
+  app.use('/api/*', async (c, next) => {
+    const host = (c.req.header('host') ?? '').replace(/:\d+$/, '')
+    if (!LOCAL_HOSTS.has(host)) throw new HttpError(403, 'Inkwell only accepts requests from this computer')
+    if (c.req.method !== 'GET' && !c.req.header('content-type')?.startsWith('application/json')) {
+      throw new HttpError(415, 'Expected JSON')
+    }
+    await next()
   })
 
   app.get('/api/workspace', async (c) => {
@@ -48,6 +67,39 @@ export function createApp({ root, clientDir, initialDoc }: AppOptions) {
     const baseMtime = typeof body.baseMtime === 'number' ? body.baseMtime : null
     const result = await writeDoc(abs, body.content, baseMtime)
     return c.json({ path: toRel(root, abs), ...result })
+  })
+
+  app.post('/api/doc', async (c) => {
+    const body = await c.req.json<{ title?: unknown; template?: unknown }>()
+    const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 200) : 'Untitled'
+    const template = TEMPLATES[typeof body.template === 'string' ? body.template : 'blank']
+    if (!template) throw new HttpError(400, 'Unknown template')
+    const rel = await createDoc(root, root, title, template(title))
+    return c.json({ path: rel }, 201)
+  })
+
+  const settings = async () => ({
+    docsFolder: (await loadConfig()).docsFolder,
+    defaultDocsFolder: defaultDocsFolder(),
+    configPath: configPath(),
+    root,
+  })
+
+  app.get('/api/settings', async (c) => c.json(await settings()))
+
+  /** Set the docs folder (created if missing) and switch to it. */
+  app.put('/api/settings', async (c) => {
+    const body = await c.req.json<{ docsFolder?: unknown }>()
+    const docsFolder = await prepareFolder(body.docsFolder)
+    await saveConfig({ ...(await loadConfig()), docsFolder })
+    root = docsFolder
+    initialDoc = undefined
+    return c.json(await settings())
+  })
+
+  app.get('/api/folders', async (c) => {
+    const requested = c.req.query('path') || path.dirname((await loadConfig()).docsFolder)
+    return c.json(await listFolders(requested))
   })
 
   app.get('/api/comments', async (c) => {

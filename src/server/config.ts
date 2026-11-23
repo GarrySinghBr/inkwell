@@ -1,0 +1,99 @@
+import { execFileSync } from 'node:child_process'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { HttpError } from './files.js'
+
+/**
+ * User settings, kept in ~/.inkwell/config.json (override with INKWELL_CONFIG).
+ * Today that's just the docs folder: where `inkwell` opens when run without a path.
+ */
+export interface Config {
+  docsFolder: string
+}
+
+export function configPath(): string {
+  return process.env.INKWELL_CONFIG ?? path.join(os.homedir(), '.inkwell', 'config.json')
+}
+
+/** The user's Documents folder. On Windows it's often moved (into OneDrive, for one), so ask the registry. */
+function documentsDir(): string {
+  if (process.platform === 'win32') {
+    try {
+      const out = execFileSync(
+        'reg',
+        ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', 'Personal'],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, windowsHide: true },
+      )
+      const match = /Personal\s+REG_\w+\s+(.+)/.exec(out)
+      if (match) {
+        const dir = match[1].trim().replace(/%([^%]+)%/g, (whole, name: string) => process.env[name] ?? whole)
+        if (path.isAbsolute(dir) && !dir.includes('%')) return dir
+      }
+    } catch {
+      // fall back below
+    }
+  }
+  return path.join(os.homedir(), 'Documents')
+}
+
+export function defaultDocsFolder(): string {
+  return path.join(documentsDir(), 'Inkwell')
+}
+
+export async function loadConfig(): Promise<Config> {
+  try {
+    const raw = JSON.parse(await fs.readFile(configPath(), 'utf8'))
+    if (typeof raw?.docsFolder === 'string' && path.isAbsolute(raw.docsFolder)) return { docsFolder: raw.docsFolder }
+  } catch {
+    // missing or unreadable: use defaults
+  }
+  return { docsFolder: defaultDocsFolder() }
+}
+
+export async function saveConfig(config: Config): Promise<void> {
+  const file = configPath()
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  await fs.writeFile(file, JSON.stringify(config, null, 2) + '\n', 'utf8')
+}
+
+/** Validate a folder path typed by the user, creating the folder if it doesn't exist yet. */
+export async function prepareFolder(input: unknown): Promise<string> {
+  if (typeof input !== 'string' || !input.trim()) throw new HttpError(400, 'Choose a folder')
+  let dir = input.trim().replace(/^["']|["']$/g, '')
+  if (dir === '~' || dir.startsWith('~/') || dir.startsWith('~\\')) dir = path.join(os.homedir(), dir.slice(1))
+  if (!path.isAbsolute(dir)) throw new HttpError(400, 'Use a full path, like C:\\Users\\you\\Documents\\Inkwell')
+  dir = path.resolve(dir)
+  try {
+    const stat = await fs.stat(dir)
+    if (!stat.isDirectory()) throw new HttpError(400, 'That path is a file, not a folder')
+  } catch (err) {
+    if (err instanceof HttpError) throw err
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw new HttpError(400, `Can't use that folder`)
+    try {
+      await fs.mkdir(dir, { recursive: true })
+    } catch {
+      throw new HttpError(400, `Couldn't create ${dir}`)
+    }
+  }
+  return dir
+}
+
+const HIDDEN_DIRS = new Set(['node_modules', '$RECYCLE.BIN', 'System Volume Information'])
+
+/** Subfolders of a folder, for the folder picker in Settings. */
+export async function listFolders(input: unknown): Promise<{ path: string; parent: string | null; dirs: string[] }> {
+  const dir = typeof input === 'string' && path.isAbsolute(input) ? path.resolve(input) : os.homedir()
+  let entries
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true })
+  } catch {
+    throw new HttpError(404, `Can't open ${dir}`)
+  }
+  const dirs = entries
+    .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !HIDDEN_DIRS.has(e.name))
+    .map((e) => e.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  const parent = path.dirname(dir)
+  return { path: dir, parent: parent === dir ? null : parent, dirs }
+}

@@ -36,6 +36,8 @@ const AUTOSAVE_DELAY_MS = 800
 
 interface Props {
   doc: LoadedDoc
+  /** Put the cursor in the doc straight away (a doc that was just created). */
+  autoFocus?: boolean
   onStatus: (status: SaveStatus) => void
   /** Filled in by this component: saves any pending changes immediately. */
   flushRef: MutableRefObject<(() => Promise<void>) | null>
@@ -48,7 +50,7 @@ interface Props {
   onCommentCount: (open: number) => void
 }
 
-export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount }: Props) {
+export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount }: Props) {
   const envelope = useMemo(() => splitMarkdown(doc.content), [doc.content])
   const [status, setStatusState] = useState<SaveStatus>('saved')
 
@@ -143,12 +145,18 @@ export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor, topbarS
     lastSaved.current = currentMarkdown()
     setStatus('saved')
     onEditor(editor)
+    // A new doc: put the cursor at the end of its title.
+    const first = editor.state.doc.firstChild
+    if (autoFocus && first) editor.chain().focus().setTextSelection(first.nodeSize - 1).run()
     return () => onEditor(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor])
 
   useEffect(() => {
-    flushRef.current = () => save()
+    flushRef.current = async () => {
+      await save()
+      await comments.flush()
+    }
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()

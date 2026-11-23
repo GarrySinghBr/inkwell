@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  AlertCircle,
-  Check,
-  FileText,
-  Loader2,
-  Monitor,
-  Moon,
-  PanelLeft,
-  PenLine,
-  Sun,
-} from 'lucide-react'
+import { AlertCircle, Check, FilePlus2, FileText, Loader2, PanelLeft, PenLine, Settings as SettingsIcon } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 import { api, type LoadedDoc, type Workspace } from './api'
 import { BlockPicker } from './BlockPicker'
 import { DocEditor, type SaveStatus } from './DocEditor'
+import { NewDocDialog } from './NewDocDialog'
+import { SettingsDialog } from './SettingsDialog'
 import { useTheme } from './theme'
 
 const SIDEBAR_KEY = 'inkwell:sidebar'
@@ -44,6 +36,8 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [topbarSlot, setTopbarSlot] = useState<HTMLDivElement | null>(null)
+  const [dialog, setDialog] = useState<'new' | 'settings' | null>(null)
+  const [justCreated, setJustCreated] = useState<string | null>(null)
 
   const setCommentCount = useCallback((path: string, open: number) => {
     setWorkspace((ws) =>
@@ -99,6 +93,34 @@ export function App() {
     }
   }, [sidebarOpen])
 
+  const refreshWorkspace = useCallback(async () => {
+    const ws = await api.workspace()
+    setWorkspace(ws)
+    return ws
+  }, [])
+
+  const onCreated = async (path: string) => {
+    setDialog(null)
+    await flushRef.current?.()
+    await refreshWorkspace()
+    setJustCreated(path)
+    setCurrent(path)
+    setError(null)
+    history.pushState(null, '', `?doc=${encodeURIComponent(path)}`)
+    if (window.innerWidth < 900) setSidebarOpen(false)
+  }
+
+  /** The docs folder changed and the server switched to it: show its first doc. */
+  const onFolderChanged = async () => {
+    const ws = await refreshWorkspace()
+    const pick = ws.files[0]?.path ?? null
+    setLoaded(null)
+    setCurrent(pick)
+    setLoadVersion((v) => v + 1) // reload even if the new folder has a doc with the same name
+    setError(null)
+    history.replaceState(null, '', pick ? `?doc=${encodeURIComponent(pick)}` : location.pathname)
+  }
+
   const openDoc = useCallback(
     async (path: string, push = true) => {
       if (path === current) return
@@ -121,9 +143,6 @@ export function App() {
   }, [openDoc])
 
 
-  const ThemeIcon = theme.pref === 'light' ? Sun : theme.pref === 'dark' ? Moon : Monitor
-  const themeLabel = theme.pref === 'system' ? 'System theme' : theme.pref === 'light' ? 'Light' : 'Dark'
-
   return (
     <div className={`app ${sidebarOpen ? 'sidebar-open' : ''}`}>
       <aside className="sidebar" aria-label="Documents">
@@ -137,12 +156,19 @@ export function App() {
           </button>
         </div>
 
+        <div className="sidebar-actions">
+          <button className="file-item new-doc-btn" onClick={() => setDialog('new')} disabled={!workspace}>
+            <FilePlus2 size={15} />
+            <span className="file-name">New doc</span>
+          </button>
+        </div>
+
         {workspace && (
           <nav className="file-list">
             <div className="section-label" title={workspace.root}>
               {workspace.name}
             </div>
-            {workspace.files.length === 0 && <div className="empty-note">No Markdown files here yet.</div>}
+            {workspace.files.length === 0 && <div className="empty-note">No docs yet.</div>}
             {workspace.files.map((f) => {
               const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''
               return (
@@ -167,9 +193,9 @@ export function App() {
         )}
 
         <div className="sidebar-foot">
-          <button className="file-item" onClick={theme.cycle} title="Switch theme">
-            <ThemeIcon size={15} />
-            <span className="file-name">{themeLabel}</span>
+          <button className="file-item" onClick={() => setDialog('settings')}>
+            <SettingsIcon size={15} />
+            <span className="file-name">Settings</span>
           </button>
         </div>
       </aside>
@@ -193,17 +219,21 @@ export function App() {
             {error && <div className="banner">{error}</div>}
             {!error && workspace && workspace.files.length === 0 && (
               <div className="empty-state">
-                <h2>Nothing to edit yet</h2>
+                <h2>No docs here yet</h2>
                 <p>
-                  Add a <code>.md</code> file to <code>{workspace.root}</code>, or run{' '}
-                  <code>inkwell my-doc.md</code> to create one.
+                  Start one, and it's saved as a Markdown file in <code>{workspace.root}</code>.
                 </p>
+                <button className="btn btn-primary" onClick={() => setDialog('new')}>
+                  <FilePlus2 size={15} />
+                  New doc
+                </button>
               </div>
             )}
             {loaded && (
               <DocEditor
                 key={`${loaded.path}:${loadVersion}`}
                 doc={loaded}
+                autoFocus={loaded.path === justCreated}
                 onStatus={setStatus}
                 flushRef={flushRef}
                 onReload={() => setLoadVersion((v) => v + 1)}
@@ -216,6 +246,19 @@ export function App() {
         </div>
       </main>
 
+      {dialog === 'new' && workspace && (
+        <NewDocDialog workspace={workspace} onClose={() => setDialog(null)} onCreated={(p) => void onCreated(p)} />
+      )}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          theme={theme}
+          onClose={() => setDialog(null)}
+          onBeforeChange={async () => {
+            await flushRef.current?.()
+          }}
+          onFolderChanged={onFolderChanged}
+        />
+      )}
     </div>
   )
 }

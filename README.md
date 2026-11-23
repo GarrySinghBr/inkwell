@@ -11,12 +11,24 @@ npm install
 npm run build
 npm link            # makes the `inkwell` command available everywhere
 
-inkwell                 # edit the Markdown files in the current folder
+inkwell                 # open your docs folder (Documents/Inkwell until you change it)
+inkwell .               # edit the Markdown files in the current folder
 inkwell docs/           # edit a folder
 inkwell docs/auth.md    # open one file (created if missing)
 ```
 
 Options: `--port <n>` (default 4747; the next free port is used if it's taken), `--no-open`.
+
+## Docs folder and new docs
+
+- **Docs folder:** running `inkwell` with no path opens your docs folder. It starts as
+  `Documents/Inkwell` and is created the first time. Change it in **Settings** (bottom of the
+  sidebar): type a path or click **Browse** to pick one. Inkwell switches to it right away
+- **New doc:** the button at the top of the sidebar. Give it a title and pick **Blank** or
+  **Design doc** (a template with summary, goals, proposal, alternatives, risks and rollout).
+  The file is named from the title (`Auth redesign` → `auth-redesign.md`, or `-2` if that's taken)
+  and saved in the folder you're viewing
+- Settings live in `~/.inkwell/config.json`. Theme (System, Light, Dark) is in Settings too
 
 ## What works now
 
@@ -30,7 +42,7 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
 - Atomic saves: a temp file is written first, then swapped in, so a crash can't leave a half-written doc
 - Conflict check: if the file changed on disk since you opened it, Inkwell asks before overwriting
 - YAML front matter and Windows line endings are preserved
-- Light and dark themes (follows your system; toggle in the sidebar)
+- Light and dark themes (follows your system; change it in Settings)
 - Sidebar listing every Markdown file in the folder, with a badge for open comments
 
 ## Comments
@@ -54,7 +66,8 @@ npm run typecheck
 npm run build      # outputs dist/client (UI) and dist/server (CLI + API)
 ```
 
-Set `INKWELL_ROOT=/some/folder` to point the dev server at a different folder.
+Set `INKWELL_ROOT=/some/folder` to point the dev server at a different folder. Settings changed
+while developing are saved to `.inkwell-dev/config.json`, not your real `~/.inkwell` config.
 
 ### Layout
 
@@ -78,7 +91,8 @@ your first edit (opening a file never rewrites it):
 
 1. ~~Scaffold~~
 2. ~~Core editor and autosave~~
-3. Workspace: create, rename and search docs; reload live when files change outside Inkwell
+3. Workspace: ~~create docs, docs folder setting~~; next: rename, delete and search docs, and
+   reload live when files change outside Inkwell
 4. ~~Comments in the side space~~ (next: editing a comment; re-attaching a detached comment
    after undo without reopening the doc)
 5. Polish: outline, focus mode, word count, raw Markdown view

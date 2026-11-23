@@ -16,7 +16,7 @@ export interface DocInfo {
 
 export class HttpError extends Error {
   constructor(
-    public status: 400 | 403 | 404 | 409 | 500,
+    public status: 400 | 403 | 404 | 409 | 415 | 500,
     message: string,
   ) {
     super(message)
@@ -100,6 +100,36 @@ export async function writeDoc(
   await atomicWrite(abs, content)
   const stat = await fs.stat(abs)
   return { mtime: stat.mtimeMs }
+}
+
+/** Turn a title into a file name: "Auth redesign" → "auth-redesign". */
+export function slugify(title: string): string {
+  const slug = title
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  if (!slug) return 'untitled'
+  // Names Windows reserves for devices.
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(slug) ? `${slug}-doc` : slug
+}
+
+/** Create a new doc in `dir`, named after its title; adds -2, -3… if the name is taken. */
+export async function createDoc(root: string, dir: string, title: string, content: string): Promise<string> {
+  const base = slugify(title)
+  for (let n = 1; n < 1000; n++) {
+    const abs = path.join(dir, `${n === 1 ? base : `${base}-${n}`}.md`)
+    try {
+      await fs.writeFile(abs, content, { encoding: 'utf8', flag: 'wx' })
+      return toRel(root, abs)
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err
+    }
+  }
+  throw new HttpError(409, 'Too many docs with that name')
 }
 
 async function atomicWrite(abs: string, content: string) {

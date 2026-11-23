@@ -241,6 +241,8 @@ export function useComments({ editor, docPath, controller, wide, onOpenCount }: 
   }
 
   return {
+    /** Save any pending comment changes now. */
+    flush: saveNow,
     threads,
     ready,
     error,

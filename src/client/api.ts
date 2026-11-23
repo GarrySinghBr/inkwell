@@ -20,6 +20,23 @@ export interface LoadedDoc {
 
 export class ConflictError extends Error {}
 
+export interface Settings {
+  /** Where `inkwell` opens with no path, and where new docs go after you pick it. */
+  docsFolder: string
+  defaultDocsFolder: string
+  configPath: string
+  /** The folder Inkwell is showing right now. */
+  root: string
+}
+
+export interface FolderListing {
+  path: string
+  parent: string | null
+  dirs: string[]
+}
+
+export type TemplateId = 'blank' | 'design-doc'
+
 // ---------- Comments ----------
 
 export interface Comment {
@@ -54,7 +71,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
 export const api = {
+  createDoc: (title: string, template: TemplateId) =>
+    request<{ path: string }>('/api/doc', json('POST', { title, template })),
+  settings: () => request<Settings>('/api/settings'),
+  saveSettings: (docsFolder: string) => request<Settings>('/api/settings', json('PUT', { docsFolder })),
+  folders: (path?: string) =>
+    request<FolderListing>(`/api/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
   workspace: () => request<Workspace>('/api/workspace'),
   load: (path: string) => request<LoadedDoc>(`/api/doc?path=${encodeURIComponent(path)}`),
   save: (path: string, content: string, baseMtime: number | null) =>

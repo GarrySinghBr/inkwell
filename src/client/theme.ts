@@ -30,5 +30,5 @@ export function useTheme() {
   }, [pref])
 
   const cycle = () => setPref((p) => (p === 'system' ? 'light' : p === 'light' ? 'dark' : 'system'))
-  return { pref, cycle }
+  return { pref, setPref, cycle }
 }

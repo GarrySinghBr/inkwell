@@ -2,13 +2,16 @@ import { existsSync, promises as fs, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import open from 'open'
+import { loadConfig } from './config.js'
 import { MARKDOWN_EXT, toRel } from './files.js'
 import { startServer } from './start.js'
 
 const HELP = `inkwell — a minimal local editor for Markdown docs
 
 Usage:
-  inkwell                 open the current folder
+  inkwell                 open your docs folder (change it in Settings;
+                          starts as Documents/Inkwell)
+  inkwell .               open the current folder
   inkwell <folder>        open a folder of Markdown files
   inkwell <file.md>       open one file (created if it doesn't exist)
 
@@ -19,7 +22,7 @@ Options:
 `
 
 async function main(argv: string[]) {
-  let target = '.'
+  let target: string | null = null
   let port = 4747
   let shouldOpen = true
   for (let i = 0; i < argv.length; i++) {
@@ -30,6 +33,15 @@ async function main(argv: string[]) {
     else target = arg
   }
   if (!Number.isInteger(port) || port <= 0) throw new Error('--port must be a number')
+
+  if (target === null) {
+    const { docsFolder } = await loadConfig()
+    if (!existsSync(docsFolder)) {
+      await fs.mkdir(docsFolder, { recursive: true })
+      console.log(`Created your docs folder: ${docsFolder}`)
+    }
+    target = docsFolder
+  }
 
   const abs = path.resolve(target)
   let root = abs
