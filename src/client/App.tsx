@@ -3,7 +3,7 @@ import { AlertCircle, Check, FilePlus2, FileText, Loader2, PanelLeft, PenLine, S
 import type { Editor } from '@tiptap/react'
 import { api, type LoadedDoc, type Workspace } from './api'
 import { BlockPicker } from './BlockPicker'
-import { DocEditor, type SaveStatus } from './DocEditor'
+import { DocEditor, type SaveStatus, type ViewMode } from './DocEditor'
 import { NewDocDialog } from './NewDocDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { useTheme } from './theme'
@@ -38,6 +38,7 @@ export function App() {
   const [topbarSlot, setTopbarSlot] = useState<HTMLDivElement | null>(null)
   const [dialog, setDialog] = useState<'new' | 'settings' | null>(null)
   const [justCreated, setJustCreated] = useState<string | null>(null)
+  const [mode, setMode] = useState<ViewMode>('rich')
 
   const setCommentCount = useCallback((path: string, open: number) => {
     setWorkspace((ws) =>
@@ -209,7 +210,7 @@ export function App() {
             </button>
           )}
           <div className="doc-path">{current ?? ''}</div>
-          {editor && !editor.isDestroyed && <BlockPicker editor={editor} />}
+          {editor && !editor.isDestroyed && mode === 'rich' && <BlockPicker editor={editor} />}
           <div className="topbar-slot" ref={setTopbarSlot} />
           {current && <StatusPill status={status} />}
         </header>
@@ -240,6 +241,8 @@ export function App() {
                 onEditor={setEditor}
                 topbarSlot={topbarSlot}
                 onCommentCount={(n) => setCommentCount(loaded.path, n)}
+                initialMode={mode}
+                onModeChange={setMode}
               />
             )}
           </div>

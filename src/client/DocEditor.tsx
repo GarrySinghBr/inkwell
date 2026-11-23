@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus'
@@ -20,7 +20,7 @@ import {
   Strikethrough,
 } from 'lucide-react'
 import { api, ConflictError, type LoadedDoc } from './api'
-import { joinMarkdown, splitMarkdown } from './markdown'
+import { joinMarkdown, splitMarkdown, type MarkdownEnvelope } from './markdown'
 import { SlashCommand } from './SlashCommand'
 import { CommentRail } from './comments/CommentRail'
 import { CommentsPanel } from './comments/CommentsPanel'
@@ -31,6 +31,9 @@ import { useComments } from './comments/useComments'
 const RAIL_MIN_WIDTH = 860
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'conflict'
+
+/** 'rich': the formatted editor. 'source': the file's plain Markdown text. */
+export type ViewMode = 'rich' | 'source'
 
 const AUTOSAVE_DELAY_MS = 800
 
@@ -48,10 +51,16 @@ interface Props {
   /** Top-bar spot for the comments button. */
   topbarSlot: HTMLElement | null
   onCommentCount: (open: number) => void
+  /** Which view to open in; the toggle in the top bar switches it. */
+  initialMode: ViewMode
+  onModeChange: (mode: ViewMode) => void
 }
 
-export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount }: Props) {
-  const envelope = useMemo(() => splitMarkdown(doc.content), [doc.content])
+export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount, initialMode, onModeChange }: Props) {
+  // Front matter and line endings, kept aside while the body is edited (updated when the raw
+  // Markdown view changes them).
+  const envelope = useRef<MarkdownEnvelope>(null!)
+  envelope.current ??= splitMarkdown(doc.content)
   const [status, setStatusState] = useState<SaveStatus>('saved')
 
   const mtime = useRef<number | null>(doc.mtime)
@@ -64,12 +73,27 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
   const [layoutEl, setLayoutEl] = useState<HTMLDivElement | null>(null)
   const [wide, setWide] = useState(true)
 
+  const [mode, setModeState] = useState<ViewMode>(initialMode)
+  const modeRef = useRef(mode)
+  const [source, setSourceState] = useState(doc.content)
+  const sourceRef = useRef(doc.content)
+  /** The file's text as last read from or written to disk. */
+  const disk = useRef(doc.content)
+  const setSource = (text: string) => {
+    sourceRef.current = text
+    setSourceState(text)
+  }
+
   const setStatus = (s: SaveStatus) => {
     setStatusState(s)
     onStatus(s)
   }
 
-  const currentMarkdown = () => joinMarkdown(envelope, editorRef.current?.getMarkdown() ?? '')
+  // In the raw view the text is saved exactly as typed; in the formatted view it's serialized.
+  const currentMarkdown = () =>
+    modeRef.current === 'source'
+      ? sourceRef.current
+      : joinMarkdown(envelope.current, editorRef.current?.getMarkdown() ?? '')
 
   async function save(force = false): Promise<void> {
     window.clearTimeout(timer.current)
@@ -85,6 +109,7 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
       .then((res) => {
         mtime.current = res.mtime
         lastSaved.current = content
+        disk.current = content
         if (currentMarkdown() === content) setStatus('saved')
         else scheduleSave()
       })
@@ -134,7 +159,7 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
       SlashCommand,
       Comments.configure({ controller: commentsController }),
     ],
-    content: envelope.body,
+    content: envelope.current.body,
     contentType: 'markdown',
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
@@ -194,9 +219,35 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
     docPath: doc.path,
     controller: commentsController,
     wide,
+    enabled: mode === 'rich',
     onOpenCount: onCommentCount,
   })
   const openCount = comments.threads.filter((t) => t.status === 'open').length
+
+  const switchMode = async (next: ViewMode) => {
+    const editor = editorRef.current
+    if (next === modeRef.current || !editor || editor.isDestroyed) return
+    await save()
+    const unsaved = currentMarkdown() !== lastSaved.current
+    if (next === 'source') {
+      // Show the file as it is on disk, unless there are edits that couldn't be saved.
+      const text = unsaved ? currentMarkdown() : disk.current
+      comments.freeze()
+      setSource(text)
+      if (!unsaved) lastSaved.current = text
+    } else {
+      const env = splitMarkdown(sourceRef.current)
+      envelope.current = env
+      editor.commands.setContent(env.body, { contentType: 'markdown', emitUpdate: false })
+      comments.relocate()
+      // Switching back alone shouldn't rewrite the file in the editor's normalized style.
+      if (!unsaved) lastSaved.current = joinMarkdown(env, editor.getMarkdown())
+    }
+    modeRef.current = next
+    setModeState(next)
+    onModeChange(next)
+    if (unsaved) onChange.current()
+  }
 
   const reveal = (id: string) => {
     comments.setActive(id)
@@ -239,31 +290,99 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
               <span>{comments.error}</span>
             </div>
           )}
-          {editor && <FormatMenu editor={editor} onComment={comments.startDraftHere} />}
-          <EditorContent editor={editor} className="editor" />
+          {mode === 'source' && (
+            <SourceView
+              value={source}
+              onChange={(text) => {
+                setSource(text)
+                onChange.current()
+              }}
+            />
+          )}
+          <div hidden={mode === 'source'}>
+            {editor && <FormatMenu editor={editor} onComment={comments.startDraftHere} />}
+            <EditorContent editor={editor} className="editor" />
+          </div>
         </div>
-        {wide && editor && comments.ready && <CommentRail editor={editor} comments={comments} layoutEl={layoutEl} />}
+        {mode === 'rich' && wide && editor && comments.ready && (
+          <CommentRail editor={editor} comments={comments} layoutEl={layoutEl} />
+        )}
       </div>
 
-      {editor && comments.ready && (
+      {mode === 'rich' && editor && comments.ready && (
         <CommentsPanel editor={editor} comments={comments} wide={wide} reveal={reveal} />
       )}
 
       {topbarSlot &&
         createPortal(
-          <button
-            type="button"
-            className={`icon-btn comments-btn${comments.panelOpen ? ' is-on' : ''}`}
-            title="All comments"
-            aria-pressed={comments.panelOpen}
-            onClick={() => comments.setPanelOpen(!comments.panelOpen)}
-          >
-            <MessageSquare size={17} />
-            {openCount > 0 && <span>{openCount}</span>}
-          </button>,
+          <>
+            <div className="mode-toggle" role="radiogroup" aria-label="View">
+              <button
+                role="radio"
+                aria-checked={mode === 'rich'}
+                className={mode === 'rich' ? 'is-selected' : ''}
+                title="Formatted view"
+                onClick={() => void switchMode('rich')}
+              >
+                Formatted
+              </button>
+              <button
+                role="radio"
+                aria-checked={mode === 'source'}
+                className={mode === 'source' ? 'is-selected' : ''}
+                title="The file's plain Markdown"
+                onClick={() => void switchMode('source')}
+              >
+                Markdown
+              </button>
+            </div>
+            {mode === 'rich' && (
+              <button
+                type="button"
+                className={`icon-btn comments-btn${comments.panelOpen ? ' is-on' : ''}`}
+                title="All comments"
+                aria-pressed={comments.panelOpen}
+                onClick={() => comments.setPanelOpen(!comments.panelOpen)}
+              >
+                <MessageSquare size={17} />
+                {openCount > 0 && <span>{openCount}</span>}
+              </button>
+            )}
+          </>,
           topbarSlot,
         )}
     </div>
+  )
+}
+
+/** The file's plain Markdown, edited as text. Grows with its content; Tab indents. */
+function SourceView({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    e.currentTarget.setRangeText('  ', e.currentTarget.selectionStart, e.currentTarget.selectionEnd, 'end')
+    onChange(e.currentTarget.value)
+  }
+
+  return (
+    <textarea
+      ref={ref}
+      className="source-view"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
+      spellCheck={false}
+      aria-label="Markdown source"
+    />
   )
 }
 

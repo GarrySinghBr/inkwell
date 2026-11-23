@@ -34,6 +34,8 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
 
 - **`/` commands:** type `/` for a menu of block types. Filter by typing (`/h1`, `/todo`, `/table`)
   and press Enter, or type an exact shortcut plus a space (`/h2 `) to convert straight away
+- **Formatted / Markdown toggle** in the top bar: switch to the file's plain Markdown text, edit it
+  directly (saved exactly as typed), and switch back
 - **Block-type dropdown** in the top bar (Text, Heading 1–4, lists, quote, code), like Google Docs
 - Markdown shortcuts as you type (`## ` for headings, `- ` for lists, `**bold**`, and so on)
 - A selection menu for bold, italic, strikethrough, code, links, headings and quotes
@@ -95,5 +97,5 @@ your first edit (opening a file never rewrites it):
    reload live when files change outside Inkwell
 4. ~~Comments in the side space~~ (next: editing a comment; re-attaching a detached comment
    after undo without reopening the doc)
-5. Polish: outline, focus mode, word count, raw Markdown view
+5. Polish: ~~raw Markdown view~~; next: outline, focus mode, word count
 6. Install: global CLI, optional desktop app

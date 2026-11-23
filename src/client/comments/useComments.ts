@@ -25,10 +25,12 @@ interface Options {
   controller: MutableRefObject<CommentsController | null>
   /** True when there's room for the side rail; otherwise new drafts open the panel. */
   wide: boolean
+  /** False while the doc is shown as raw Markdown: no new comments then. */
+  enabled: boolean
   onOpenCount: (count: number) => void
 }
 
-export function useComments({ editor, docPath, controller, wide, onOpenCount }: Options) {
+export function useComments({ editor, docPath, controller, wide, enabled, onOpenCount }: Options) {
   const [threads, setThreads] = useState<Thread[]>([])
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -147,13 +149,13 @@ export function useComments({ editor, docPath, controller, wide, onOpenCount }: 
 
   const startDraft = useCallback(
     (kind: Draft['kind'], from: number, to: number) => {
-      if (!editor || to <= from) return
+      if (!editor || !enabled || to <= from) return
       dispatch({ type: 'add', id: DRAFT_ID, range: { from, to, kind } })
       setDraft({ kind })
       setActive(DRAFT_ID)
       if (!wide) setPanelOpen(true)
     },
-    [editor, dispatch, wide],
+    [editor, dispatch, wide, enabled],
   )
 
   /** From the editor: comment on the selection, or note on the current paragraph if nothing is selected. */
@@ -205,6 +207,24 @@ export function useComments({ editor, docPath, controller, wide, onOpenCount }: 
     [editor, draft, dispatch, cancelDraft],
   )
 
+  /** Before the doc's content is replaced: record where every thread's text is right now. */
+  const freeze = () => {
+    if (draft) cancelDraft()
+    setThreads(withLiveAnchors(threadsRef.current))
+  }
+
+  /** After the doc's content was replaced: find each thread's text again. */
+  const relocate = () => {
+    if (!editor || editor.isDestroyed) return
+    const idx = buildIndex(editor.state.doc)
+    const ranges = new Map<string, LiveRange>()
+    for (const t of threadsRef.current) {
+      const r = locate(idx, t.anchor)
+      if (r) ranges.set(t.id, { ...r, kind: t.kind })
+    }
+    dispatch({ type: 'reset', ranges })
+  }
+
   const update = (id: string, fn: (t: Thread) => Thread) => setThreads((ts) => ts.map((t) => (t.id === id ? fn(t) : t)))
 
   const reply = (id: string, body: string) =>
@@ -243,6 +263,8 @@ export function useComments({ editor, docPath, controller, wide, onOpenCount }: 
   return {
     /** Save any pending comment changes now. */
     flush: saveNow,
+    freeze,
+    relocate,
     threads,
     ready,
     error,
