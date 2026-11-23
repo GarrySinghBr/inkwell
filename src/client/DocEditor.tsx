@@ -122,6 +122,9 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
         heading: { levels: [1, 2, 3, 4] },
         underline: false, // no Markdown syntax for underline
         link: { openOnClick: false, autolink: true },
+        // Don't add an empty paragraph after a final heading, table or code block. A new line
+        // appears only when you press Enter (or arrow down out of a block at the end).
+        trailingNode: false,
       }),
       Markdown.configure({ indentation: { style: 'space', size: 2 } }),
       TaskList,
