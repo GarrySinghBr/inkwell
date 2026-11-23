@@ -10,7 +10,9 @@ import {
   PenLine,
   Sun,
 } from 'lucide-react'
+import type { Editor } from '@tiptap/react'
 import { api, type LoadedDoc, type Workspace } from './api'
+import { BlockPicker } from './BlockPicker'
 import { DocEditor, type SaveStatus } from './DocEditor'
 import { useTheme } from './theme'
 
@@ -40,6 +42,7 @@ export function App() {
   const [loadVersion, setLoadVersion] = useState(0)
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
+  const [editor, setEditor] = useState<Editor | null>(null)
 
   const flushRef = useRef<(() => Promise<void>) | null>(null)
   const theme = useTheme()
@@ -166,6 +169,7 @@ export function App() {
             </button>
           )}
           <div className="doc-path">{current ?? ''}</div>
+          {editor && !editor.isDestroyed && <BlockPicker editor={editor} />}
           {current && <StatusPill status={status} />}
         </header>
 
@@ -188,6 +192,7 @@ export function App() {
                 onStatus={setStatus}
                 flushRef={flushRef}
                 onReload={() => setLoadVersion((v) => v + 1)}
+                onEditor={setEditor}
               />
             )}
           </div>

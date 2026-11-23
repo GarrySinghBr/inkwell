@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { api, ConflictError, type LoadedDoc } from './api'
 import { joinMarkdown, splitMarkdown } from './markdown'
+import { SlashCommand } from './SlashCommand'
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'conflict'
 
@@ -30,9 +31,11 @@ interface Props {
   flushRef: MutableRefObject<(() => Promise<void>) | null>
   /** Asks the parent to re-read the file from disk (discarding local edits). */
   onReload: () => void
+  /** Hands the live editor to the parent (for the top-bar block picker). */
+  onEditor: (editor: Editor | null) => void
 }
 
-export function DocEditor({ doc, onStatus, flushRef, onReload }: Props) {
+export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props) {
   const envelope = useMemo(() => splitMarkdown(doc.content), [doc.content])
   const [status, setStatusState] = useState<SaveStatus>('saved')
 
@@ -105,7 +108,8 @@ export function DocEditor({ doc, onStatus, flushRef, onReload }: Props) {
       TaskList,
       TaskItem.configure({ nested: true }),
       TableKit.configure({ table: { resizable: false } }),
-      Placeholder.configure({ placeholder: 'Start writing…' }),
+      Placeholder.configure({ placeholder: "Start writing, or type '/' for headings, lists and more…" }),
+      SlashCommand,
     ],
     content: envelope.body,
     contentType: 'markdown',
@@ -120,6 +124,8 @@ export function DocEditor({ doc, onStatus, flushRef, onReload }: Props) {
     // Baseline is the normalized Markdown, so merely opening a file never rewrites it.
     lastSaved.current = currentMarkdown()
     setStatus('saved')
+    onEditor(editor)
+    return () => onEditor(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor])
 

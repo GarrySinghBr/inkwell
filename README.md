@@ -20,6 +20,9 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
 
 ## What works now
 
+- **`/` commands:** type `/` for a menu of block types. Filter by typing (`/h1`, `/todo`, `/table`)
+  and press Enter, or type an exact shortcut plus a space (`/h2 `) to convert straight away
+- **Block-type dropdown** in the top bar (Text, Heading 1–4, lists, quote, code), like Google Docs
 - Markdown shortcuts as you type (`## ` for headings, `- ` for lists, `**bold**`, and so on)
 - A selection menu for bold, italic, strikethrough, code, links, headings and quotes
 - Task lists, tables, code blocks, blockquotes

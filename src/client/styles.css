@@ -575,3 +575,109 @@ button {
   color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* ---------- Slash menu & block picker ---------- */
+.slash-menu {
+  z-index: 50;
+  width: 260px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-family: var(--font);
+}
+
+.slash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.slash-item.is-selected,
+.block-picker-menu .slash-item:hover {
+  background: var(--bg-hover);
+}
+
+.slash-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.slash-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+}
+
+.slash-empty {
+  padding: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* The "/query" being typed */
+.prose .suggestion {
+  color: var(--accent);
+}
+
+.block-picker {
+  position: relative;
+  margin-left: auto;
+}
+
+.block-picker + .status {
+  margin-left: 6px;
+}
+
+.block-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.block-picker-btn:hover,
+.block-picker-btn[aria-expanded='true'] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.block-picker-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+}
+
+@media (max-width: 599px) {
+  .block-picker-btn span {
+    display: none;
+  }
+}
