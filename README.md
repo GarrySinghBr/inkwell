@@ -63,13 +63,14 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
 ## Develop
 
 ```sh
-npm run dev        # API on :4747 (editing ./examples) + UI with hot reload on :5173
+npm run dev        # API on :4747 + UI with hot reload on :5173
 npm run typecheck
 npm run build      # outputs dist/client (UI) and dist/server (CLI + API)
 ```
 
-Set `INKWELL_ROOT=/some/folder` to point the dev server at a different folder. Settings changed
-while developing are saved to `.inkwell-dev/config.json`, not your real `~/.inkwell` config.
+The dev server edits docs in `.inkwell-dev/docs` (git-ignored); set `INKWELL_ROOT=/some/folder` to
+use a different folder. Settings changed while developing are saved to `.inkwell-dev/config.json`,
+not your real `~/.inkwell` config.
 
 ### Layout
 
@@ -77,7 +78,6 @@ while developing are saved to `.inkwell-dev/config.json`, not your real `~/.inkw
 bin/inkwell.js        CLI entry (runs dist/server/cli.js)
 src/server/           Hono API: list, read and save docs; serves the built UI
 src/client/           React + TipTap editor UI
-examples/             Sample docs used by `npm run dev`
 ```
 
 ## Known Markdown round-trip quirks
