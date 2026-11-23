@@ -43,7 +43,16 @@ export function App() {
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [topbarSlot, setTopbarSlot] = useState<HTMLDivElement | null>(null)
 
+  const setCommentCount = useCallback((path: string, open: number) => {
+    setWorkspace((ws) =>
+      ws && {
+        ...ws,
+        files: ws.files.map((f) => (f.path === path && f.openComments !== open ? { ...f, openComments: open } : f)),
+      },
+    )
+  }, [])
   const flushRef = useRef<(() => Promise<void>) | null>(null)
   const theme = useTheme()
 
@@ -146,6 +155,11 @@ export function App() {
                   <FileText size={15} />
                   <span className="file-name">{f.name.replace(/\.(md|markdown)$/i, '')}</span>
                   {dir && <span className="file-dir">{dir}</span>}
+                  {f.openComments > 0 && (
+                    <span className="file-count" title={`${f.openComments} open comment${f.openComments === 1 ? '' : 's'}`}>
+                      {f.openComments}
+                    </span>
+                  )}
                 </button>
               )
             })}
@@ -170,6 +184,7 @@ export function App() {
           )}
           <div className="doc-path">{current ?? ''}</div>
           {editor && !editor.isDestroyed && <BlockPicker editor={editor} />}
+          <div className="topbar-slot" ref={setTopbarSlot} />
           {current && <StatusPill status={status} />}
         </header>
 
@@ -193,6 +208,8 @@ export function App() {
                 flushRef={flushRef}
                 onReload={() => setLoadVersion((v) => v + 1)}
                 onEditor={setEditor}
+                topbarSlot={topbarSlot}
+                onCommentCount={(n) => setCommentCount(loaded.path, n)}
               />
             )}
           </div>

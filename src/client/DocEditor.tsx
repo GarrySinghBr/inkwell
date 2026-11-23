@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { BubbleMenu, type BubbleMenuProps } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
@@ -13,12 +14,21 @@ import {
   Heading3,
   Italic,
   Link2,
+  MessageSquare,
+  MessageSquarePlus,
   Quote,
   Strikethrough,
 } from 'lucide-react'
 import { api, ConflictError, type LoadedDoc } from './api'
 import { joinMarkdown, splitMarkdown } from './markdown'
 import { SlashCommand } from './SlashCommand'
+import { CommentRail } from './comments/CommentRail'
+import { CommentsPanel } from './comments/CommentsPanel'
+import { Comments, getRanges, type CommentsController } from './comments/plugin'
+import { useComments } from './comments/useComments'
+
+/** Below this width there's no room beside the text, so comments live in the slide-out panel. */
+const RAIL_MIN_WIDTH = 860
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'conflict'
 
@@ -33,9 +43,12 @@ interface Props {
   onReload: () => void
   /** Hands the live editor to the parent (for the top-bar block picker). */
   onEditor: (editor: Editor | null) => void
+  /** Top-bar spot for the comments button. */
+  topbarSlot: HTMLElement | null
+  onCommentCount: (open: number) => void
 }
 
-export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props) {
+export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount }: Props) {
   const envelope = useMemo(() => splitMarkdown(doc.content), [doc.content])
   const [status, setStatusState] = useState<SaveStatus>('saved')
 
@@ -44,6 +57,10 @@ export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props
   const timer = useRef<number | undefined>(undefined)
   const inflight = useRef<Promise<void> | null>(null)
   const editorRef = useRef<Editor | null>(null)
+  const commentsController = useRef<CommentsController | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [layoutEl, setLayoutEl] = useState<HTMLDivElement | null>(null)
+  const [wide, setWide] = useState(true)
 
   const setStatus = (s: SaveStatus) => {
     setStatusState(s)
@@ -110,6 +127,7 @@ export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props
       TableKit.configure({ table: { resizable: false } }),
       Placeholder.configure({ placeholder: "Start writing, or type '/' for headings, lists and more…" }),
       SlashCommand,
+      Comments.configure({ controller: commentsController }),
     ],
     content: envelope.body,
     contentType: 'markdown',
@@ -152,9 +170,37 @@ export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props
   // Only on unmount: a pending autosave must survive re-renders.
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
+  useEffect(() => {
+    const el = frameRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= RAIL_MIN_WIDTH))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const comments = useComments({
+    editor,
+    docPath: doc.path,
+    controller: commentsController,
+    wide,
+    onOpenCount: onCommentCount,
+  })
+  const openCount = comments.threads.filter((t) => t.status === 'open').length
+
+  const reveal = (id: string) => {
+    comments.setActive(id)
+    const r = editor && getRanges(editor.state).get(id)
+    const scroller = frameRef.current?.closest('.scroll')
+    if (!editor || !r || !scroller) return
+    const top = editor.view.coordsAtPos(r.from).top - scroller.getBoundingClientRect().top
+    scroller.scrollBy({ top: top - 140, behavior: 'smooth' })
+  }
+
   return (
-    <>
-      {status === 'conflict' && (
+    <div className="doc-frame" ref={frameRef}>
+      <div className={`doc-layout${wide ? ' is-wide' : ''}`} ref={setLayoutEl}>
+        <div className="doc-column">
+          {status === 'conflict' && (
         <div className="banner" role="alert">
           <span>This file was changed outside Inkwell since you opened it.</span>
           <div className="banner-actions">
@@ -177,9 +223,36 @@ export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props
           </div>
         </div>
       )}
-      {editor && <FormatMenu editor={editor} />}
-      <EditorContent editor={editor} className="editor" />
-    </>
+          {comments.error && (
+            <div className="banner" role="alert">
+              <span>{comments.error}</span>
+            </div>
+          )}
+          {editor && <FormatMenu editor={editor} onComment={comments.startDraftHere} />}
+          <EditorContent editor={editor} className="editor" />
+        </div>
+        {wide && editor && comments.ready && <CommentRail editor={editor} comments={comments} layoutEl={layoutEl} />}
+      </div>
+
+      {editor && comments.ready && (
+        <CommentsPanel editor={editor} comments={comments} wide={wide} reveal={reveal} />
+      )}
+
+      {topbarSlot &&
+        createPortal(
+          <button
+            type="button"
+            className={`icon-btn comments-btn${comments.panelOpen ? ' is-on' : ''}`}
+            title="All comments"
+            aria-pressed={comments.panelOpen}
+            onClick={() => comments.setPanelOpen(!comments.panelOpen)}
+          >
+            <MessageSquare size={17} />
+            {openCount > 0 && <span>{openCount}</span>}
+          </button>,
+          topbarSlot,
+        )}
+    </div>
   )
 }
 
@@ -188,7 +261,7 @@ export function DocEditor({ doc, onStatus, flushRef, onReload, onEditor }: Props
 const shouldShowMenu: NonNullable<BubbleMenuProps['shouldShow']> = ({ editor, state }) =>
   !state.selection.empty && editor.isEditable && !editor.isActive('codeBlock')
 
-function FormatMenu({ editor }: { editor: Editor }) {
+function FormatMenu({ editor, onComment }: { editor: Editor; onComment: () => void }) {
   // Re-render only when an active-format flag actually changes, not on every keystroke.
   const active = useEditorState({
     editor,
@@ -219,26 +292,33 @@ function FormatMenu({ editor }: { editor: Editor }) {
     { icon: Strikethrough, label: 'Strikethrough', on: active.strike, run: () => chain().toggleStrike().run() },
     { icon: Code, label: 'Inline code', on: active.code, run: () => chain().toggleCode().run() },
     { icon: Link2, label: 'Link', on: active.link, run: setLink },
+    'sep',
     { icon: Heading2, label: 'Heading', on: active.h2, run: () => chain().toggleHeading({ level: 2 }).run() },
     { icon: Heading3, label: 'Subheading', on: active.h3, run: () => chain().toggleHeading({ level: 3 }).run() },
     { icon: Quote, label: 'Quote', on: active.blockquote, run: () => chain().toggleBlockquote().run() },
-  ]
+    'sep',
+    { icon: MessageSquarePlus, label: 'Comment (Ctrl+Alt+M)', on: false, run: onComment },
+  ] as const
 
   return (
     <BubbleMenu editor={editor} className="bubble" shouldShow={shouldShowMenu}>
-      {items.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          title={item.label}
-          aria-label={item.label}
-          className={item.on ? 'is-active' : ''}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={item.run}
-        >
-          <item.icon size={16} strokeWidth={2} />
-        </button>
-      ))}
+      {items.map((item, i) =>
+        item === 'sep' ? (
+          <span key={i} className="bubble-sep" />
+        ) : (
+          <button
+            key={item.label}
+            type="button"
+            title={item.label}
+            aria-label={item.label}
+            className={item.on ? 'is-active' : ''}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={item.run}
+          >
+            <item.icon size={16} strokeWidth={2} />
+          </button>
+        ),
+      )}
     </BubbleMenu>
   )
 }

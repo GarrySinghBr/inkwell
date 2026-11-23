@@ -11,6 +11,7 @@ export interface DocInfo {
   path: string
   name: string
   mtime: number
+  openComments: number
 }
 
 export class HttpError extends Error {
@@ -54,8 +55,8 @@ export async function listDocs(root: string): Promise<DocInfo[]> {
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) await walk(abs, depth + 1)
       } else if (entry.isFile() && MARKDOWN_EXT.test(entry.name)) {
-        const stat = await fs.stat(abs)
-        out.push({ path: toRel(root, abs), name: entry.name, mtime: stat.mtimeMs })
+        const [stat, openComments] = await Promise.all([fs.stat(abs), countOpenComments(abs)])
+        out.push({ path: toRel(root, abs), name: entry.name, mtime: stat.mtimeMs, openComments })
         if (out.length >= MAX_FILES) return
       }
     }
@@ -110,6 +111,50 @@ async function atomicWrite(abs: string, content: string) {
     // Some Windows tools (antivirus, editors) briefly lock files; fall back to a direct write.
     await fs.rm(tmp, { force: true })
     await fs.writeFile(abs, content, 'utf8')
+  }
+}
+
+// ---------- Comments ----------
+// Stored next to the doc as `<name>.md.comments.json`, so the Markdown itself stays clean.
+// The server treats threads as opaque JSON; the client owns their shape.
+
+export function commentsPathFor(docAbs: string): string {
+  return `${docAbs}.comments.json`
+}
+
+export async function readComments(docAbs: string): Promise<{ threads: unknown[] }> {
+  let raw: string
+  try {
+    raw = await fs.readFile(commentsPathFor(docAbs), 'utf8')
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { threads: [] }
+    throw err
+  }
+  try {
+    const data = JSON.parse(raw)
+    if (Array.isArray(data?.threads)) return { threads: data.threads }
+  } catch {
+    // fall through
+  }
+  // Refuse rather than return empty: the client would then save over a file it couldn't read.
+  throw new HttpError(500, `Can't read ${path.basename(commentsPathFor(docAbs))}; fix or move it to use comments`)
+}
+
+export async function writeComments(docAbs: string, threads: unknown[]): Promise<void> {
+  const file = commentsPathFor(docAbs)
+  if (threads.length === 0) {
+    await fs.rm(file, { force: true })
+    return
+  }
+  await atomicWrite(file, JSON.stringify({ version: 1, threads }, null, 2) + '\n')
+}
+
+async function countOpenComments(docAbs: string): Promise<number> {
+  try {
+    const { threads } = await readComments(docAbs)
+    return threads.filter((t) => (t as { status?: string })?.status === 'open').length
+  } catch {
+    return 0
   }
 }
 

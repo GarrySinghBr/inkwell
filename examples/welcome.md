@@ -15,6 +15,7 @@ Inkwell edits plain **Markdown** files on your disk. Everything you type is save
 
 - [x] Open a Markdown file
 - [ ] Write a design doc
+- [ ] Leave a comment: select text and press `Ctrl+Alt+M`, or click the empty space beside a paragraph
 
 ## A table
 

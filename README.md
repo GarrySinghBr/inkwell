@@ -31,7 +31,20 @@ Options: `--port <n>` (default 4747; the next free port is used if it's taken), 
 - Conflict check: if the file changed on disk since you opened it, Inkwell asks before overwriting
 - YAML front matter and Windows line endings are preserved
 - Light and dark themes (follows your system; toggle in the sidebar)
-- Sidebar listing every Markdown file in the folder
+- Sidebar listing every Markdown file in the folder, with a badge for open comments
+
+## Comments
+
+- **Comment on text:** select it and press `Ctrl+Alt+M` (or the speech-bubble button in the selection menu)
+- **Note on a paragraph:** click the empty space to the right of it. A hint shows where the note will go
+- Comments sit beside the text they're on, pushed apart so they never overlap
+- Reply, resolve, reopen and delete. The speech-bubble button in the top bar opens a list of every
+  comment with Open / Resolved / All filters; click one to jump to its text
+- When the window is too narrow for the side space, comments open in that slide-out list instead
+- Stored next to the doc as `<name>.md.comments.json`, so the Markdown stays clean. Each comment
+  remembers its text plus a little context and finds it again when the doc is reopened, even after
+  edits elsewhere. If its text is deleted, the comment moves to a "Detached" section rather than
+  disappearing
 
 ## Develop
 
@@ -66,6 +79,7 @@ your first edit (opening a file never rewrites it):
 1. ~~Scaffold~~
 2. ~~Core editor and autosave~~
 3. Workspace: create, rename and search docs; reload live when files change outside Inkwell
-4. Comments in the side space
+4. ~~Comments in the side space~~ (next: editing a comment; re-attaching a detached comment
+   after undo without reopening the doc)
 5. Polish: outline, focus mode, word count, raw Markdown view
 6. Install: global CLI, optional desktop app

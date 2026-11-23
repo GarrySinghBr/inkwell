@@ -4,9 +4,11 @@ import { Hono } from 'hono'
 import {
   HttpError,
   listDocs,
+  readComments,
   readDoc,
   resolveDocPath,
   toRel,
+  writeComments,
   writeDoc,
 } from './files.js'
 
@@ -46,6 +48,19 @@ export function createApp({ root, clientDir, initialDoc }: AppOptions) {
     const baseMtime = typeof body.baseMtime === 'number' ? body.baseMtime : null
     const result = await writeDoc(abs, body.content, baseMtime)
     return c.json({ path: toRel(root, abs), ...result })
+  })
+
+  app.get('/api/comments', async (c) => {
+    const abs = resolveDocPath(root, c.req.query('path'))
+    return c.json(await readComments(abs))
+  })
+
+  app.put('/api/comments', async (c) => {
+    const body = await c.req.json<{ path?: string; threads?: unknown }>()
+    const abs = resolveDocPath(root, body.path)
+    if (!Array.isArray(body.threads)) throw new HttpError(400, 'Missing threads')
+    await writeComments(abs, body.threads)
+    return c.json({ ok: true })
   })
 
   if (clientDir) {
