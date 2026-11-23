@@ -1,0 +1,68 @@
+# Inkwell
+
+A minimal local editor for Markdown design docs. Run it on a file or folder and it opens in a
+browser tab where you write formatted text, like Google Docs, while the file on disk stays plain
+Markdown that still works in VS Code, GitHub, or anywhere else.
+
+## Use it
+
+```sh
+npm install
+npm run build
+npm link            # makes the `inkwell` command available everywhere
+
+inkwell                 # edit the Markdown files in the current folder
+inkwell docs/           # edit a folder
+inkwell docs/auth.md    # open one file (created if missing)
+```
+
+Options: `--port <n>` (default 4747; the next free port is used if it's taken), `--no-open`.
+
+## What works now
+
+- Markdown shortcuts as you type (`## ` for headings, `- ` for lists, `**bold**`, and so on)
+- A selection menu for bold, italic, strikethrough, code, links, headings and quotes
+- Task lists, tables, code blocks, blockquotes
+- Autosave about 0.8s after you stop typing, plus `Ctrl+S`
+- Atomic saves: a temp file is written first, then swapped in, so a crash can't leave a half-written doc
+- Conflict check: if the file changed on disk since you opened it, Inkwell asks before overwriting
+- YAML front matter and Windows line endings are preserved
+- Light and dark themes (follows your system; toggle in the sidebar)
+- Sidebar listing every Markdown file in the folder
+
+## Develop
+
+```sh
+npm run dev        # API on :4747 (editing ./examples) + UI with hot reload on :5173
+npm run typecheck
+npm run build      # outputs dist/client (UI) and dist/server (CLI + API)
+```
+
+Set `INKWELL_ROOT=/some/folder` to point the dev server at a different folder.
+
+### Layout
+
+```
+bin/inkwell.js        CLI entry (runs dist/server/cli.js)
+src/server/           Hono API: list, read and save docs; serves the built UI
+src/client/           React + TipTap editor UI
+examples/             Sample docs used by `npm run dev`
+```
+
+## Known Markdown round-trip quirks
+
+The editor re-serializes the whole doc on save, so some source formatting is normalized after
+your first edit (opening a file never rewrites it):
+
+- Table columns are padded to line up
+- `*italic*` and `_italic_` both come out as one style
+- Raw `<angle brackets>` in text are saved as `&lt;angle brackets&gt;`
+
+## Roadmap
+
+1. ~~Scaffold~~
+2. ~~Core editor and autosave~~
+3. Workspace: create, rename and search docs; reload live when files change outside Inkwell
+4. Comments in the side space
+5. Polish: outline, focus mode, word count, raw Markdown view
+6. Install: global CLI, optional desktop app

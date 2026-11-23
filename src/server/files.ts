@@ -1,0 +1,126 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+
+export const MARKDOWN_EXT = /\.(md|markdown)$/i
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage'])
+const MAX_DEPTH = 6
+const MAX_FILES = 2000
+
+export interface DocInfo {
+  /** Path relative to the workspace root, always with forward slashes. */
+  path: string
+  name: string
+  mtime: number
+}
+
+export class HttpError extends Error {
+  constructor(
+    public status: 400 | 403 | 404 | 409 | 500,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+/** Resolve a client-supplied relative path, refusing anything outside the root or not Markdown. */
+export function resolveDocPath(root: string, rel: unknown): string {
+  if (typeof rel !== 'string' || rel.length === 0) throw new HttpError(400, 'Missing document path')
+  const abs = path.resolve(root, rel)
+  const relative = path.relative(root, abs)
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new HttpError(403, 'Path is outside the workspace')
+  }
+  if (!MARKDOWN_EXT.test(abs)) throw new HttpError(400, 'Only Markdown files can be opened')
+  return abs
+}
+
+export function toRel(root: string, abs: string): string {
+  return path.relative(root, abs).split(path.sep).join('/')
+}
+
+export async function listDocs(root: string): Promise<DocInfo[]> {
+  const out: DocInfo[] = []
+  async function walk(dir: string, depth: number) {
+    if (depth > MAX_DEPTH || out.length >= MAX_FILES) return
+    let entries
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue
+      const abs = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) await walk(abs, depth + 1)
+      } else if (entry.isFile() && MARKDOWN_EXT.test(entry.name)) {
+        const stat = await fs.stat(abs)
+        out.push({ path: toRel(root, abs), name: entry.name, mtime: stat.mtimeMs })
+        if (out.length >= MAX_FILES) return
+      }
+    }
+  }
+  await walk(root, 0)
+  return out.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+export async function readDoc(abs: string): Promise<{ content: string; mtime: number }> {
+  try {
+    const [content, stat] = await Promise.all([fs.readFile(abs, 'utf8'), fs.stat(abs)])
+    return { content, mtime: stat.mtimeMs }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw new HttpError(404, 'File not found')
+    throw err
+  }
+}
+
+/**
+ * Save a document without risking a half-written file: write a temp file next to it,
+ * then rename over the original. If the file changed on disk since the client loaded it
+ * (baseMtime no longer matches) and the disk content differs, refuse with 409.
+ */
+export async function writeDoc(
+  abs: string,
+  content: string,
+  baseMtime: number | null,
+): Promise<{ mtime: number }> {
+  if (baseMtime !== null) {
+    try {
+      const stat = await fs.stat(abs)
+      if (stat.mtimeMs !== baseMtime) {
+        const onDisk = await fs.readFile(abs, 'utf8')
+        if (onDisk !== content) throw new HttpError(409, 'File changed on disk since it was opened')
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+    }
+  }
+
+  await atomicWrite(abs, content)
+  const stat = await fs.stat(abs)
+  return { mtime: stat.mtimeMs }
+}
+
+async function atomicWrite(abs: string, content: string) {
+  const tmp = path.join(path.dirname(abs), `.inkwell-tmp-${process.pid}-${Date.now()}`)
+  await fs.writeFile(tmp, content, 'utf8')
+  try {
+    await renameWithRetry(tmp, abs)
+  } catch {
+    // Some Windows tools (antivirus, editors) briefly lock files; fall back to a direct write.
+    await fs.rm(tmp, { force: true })
+    await fs.writeFile(abs, content, 'utf8')
+  }
+}
+
+async function renameWithRetry(from: string, to: string, attempts = 5) {
+  for (let i = 0; ; i++) {
+    try {
+      return await fs.rename(from, to)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (i >= attempts - 1 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw err
+      await new Promise((r) => setTimeout(r, 50 * (i + 1)))
+    }
+  }
+}
