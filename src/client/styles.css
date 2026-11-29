@@ -1575,3 +1575,40 @@ kbd {
   background: var(--danger);
   opacity: 0.88;
 }
+
+/* ---------- Phones ---------- */
+.prose .tableWrapper {
+  overflow-x: auto;
+}
+
+@media (max-width: 599px) {
+  .topbar {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .doc-path {
+    display: none;
+  }
+  .mode-toggle button {
+    padding: 4px 7px;
+  }
+  /* Icon only; the word stays readable to screen readers. */
+  .status > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Let wide tables scroll sideways instead of squashing every column. */
+  .prose table {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+  .prose th,
+  .prose td {
+    min-width: 96px;
+  }
+}
