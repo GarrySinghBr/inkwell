@@ -4,3 +4,5 @@ dist/
 .DS_Store
 .inkwell-tmp-*
 .inkwell-dev/
+.claude/
+docs/

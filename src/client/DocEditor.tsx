@@ -462,7 +462,6 @@ function FormatMenu({ editor, onComment }: { editor: Editor; onComment: () => vo
     { icon: Heading3, label: 'Subheading', on: active.h3, run: () => chain().toggleHeading({ level: 3 }).run() },
     { icon: Quote, label: 'Quote', on: active.blockquote, run: () => chain().toggleBlockquote().run() },
     'sep',
-    { icon: MessageSquarePlus, label: 'Comment (Ctrl+Alt+M)', on: false, run: onComment },
   ] as const
 
   return (
@@ -515,6 +514,19 @@ function FormatMenu({ editor, onComment }: { editor: Editor; onComment: () => vo
           </button>
         ),
         )
+      )}
+      {linkDraft === null && (
+        // Commenting is what Inkwell is for, so it gets a word, not just an icon.
+        <button
+          type="button"
+          className="bubble-comment"
+          title="Comment (Ctrl+Alt+M)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onComment}
+        >
+          <MessageSquarePlus size={15} strokeWidth={2} />
+          <span>Comment</span>
+        </button>
       )}
     </BubbleMenu>
   )
