@@ -90,6 +90,12 @@ export const ThreadCard = forwardRef<HTMLDivElement, ThreadCardProps>(function T
         <div className="comment" key={c.id}>
           <div className="comment-body">{c.body}</div>
           <div className="comment-meta">
+            {c.author && (
+              <span className={`comment-author${c.author.type === 'ai' ? ' is-ai' : ''}`}>
+                {c.author.name}
+                {c.author.type === 'ai' && <span className="ai-badge">AI</span>}
+              </span>
+            )}
             <span title={new Date(c.createdAt).toLocaleString()}>{timeAgo(c.createdAt)}</span>
             {thread.comments.length > 1 && (
               <button

@@ -1,11 +1,9 @@
-import os from 'node:os'
-
 /** Starting content for new docs. The client lists the same ids in NewDocDialog. */
-export const TEMPLATES: Record<string, (title: string) => string> = {
+export const TEMPLATES: Record<string, (title: string, author: string) => string> = {
   blank: (title) => `# ${title}\n`,
-  'design-doc': (title) => `# ${title}
+  'design-doc': (title, author) => `# ${title}
 
-**Author:** ${author()} · **Status:** Draft · **Last updated:** ${today()}
+**Author:** ${author} · **Status:** Draft · **Last updated:** ${today()}
 
 ## Summary
 
@@ -45,12 +43,4 @@ How this ships, and how we roll it back.
 function today(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-function author(): string {
-  try {
-    return os.userInfo().username || 'you'
-  } catch {
-    return 'you'
-  }
 }

@@ -11,10 +11,14 @@ interface Props {
   onBeforeChange: () => Promise<void>
   /** Called after the docs folder changes, so the app can switch to it. */
   onFolderChanged: (settings: Settings) => Promise<void>
+  /** Called after the name put on your comments changes. */
+  onAuthorChanged: (name: string) => void
 }
 
-export function SettingsDialog({ theme, onClose, onBeforeChange, onFolderChanged }: Props) {
+export function SettingsDialog({ theme, onClose, onBeforeChange, onFolderChanged, onAuthorChanged }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [name, setName] = useState('')
+  const [nameNote, setNameNote] = useState<string | null>(null)
   const [folder, setFolder] = useState('')
   const [browsing, setBrowsing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -27,6 +31,7 @@ export function SettingsDialog({ theme, onClose, onBeforeChange, onFolderChanged
       .then((s) => {
         setSettings(s)
         setFolder(s.docsFolder)
+        setName(s.authorName)
       })
       .catch((e: Error) => setError(e.message))
   }, [])
@@ -39,7 +44,7 @@ export function SettingsDialog({ theme, onClose, onBeforeChange, onFolderChanged
     setError(null)
     try {
       await onBeforeChange()
-      const next = await api.saveSettings(folder)
+      const next = await api.saveSettings({ docsFolder: folder })
       setSettings(next)
       setFolder(next.docsFolder)
       setBrowsing(false)
@@ -49,6 +54,19 @@ export function SettingsDialog({ theme, onClose, onBeforeChange, onFolderChanged
       setError((e as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  const saveName = async () => {
+    if (!settings || name.trim() === settings.authorName) return
+    try {
+      const next = await api.saveSettings({ authorName: name })
+      setSettings(next)
+      setName(next.authorName)
+      onAuthorChanged(next.authorName)
+      setNameNote('Saved. New comments use this name.')
+    } catch (e) {
+      setNameNote((e as Error).message)
     }
   }
 
@@ -63,6 +81,30 @@ export function SettingsDialog({ theme, onClose, onBeforeChange, onFolderChanged
         </button>
       }
     >
+      <section className="settings-section">
+        <h3>Your name</h3>
+        <p className="field-hint">
+          Shown on your comments.
+          {settings && <> Leave it empty to use your git name ({settings.defaultAuthorName}).</>}
+        </p>
+        <div className="folder-row">
+          <input
+            className="text-input"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameNote(null)
+            }}
+            onBlur={() => void saveName()}
+            onKeyDown={(e) => e.key === 'Enter' && void saveName()}
+            maxLength={80}
+            aria-label="Your name"
+            disabled={!settings}
+          />
+        </div>
+        {nameNote && <p className="field-hint">{nameNote}</p>}
+      </section>
+
       <section className="settings-section">
         <h3>Docs folder</h3>
         <p className="field-hint">

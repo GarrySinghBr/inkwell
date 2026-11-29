@@ -51,6 +51,13 @@ export function App() {
   const [topbarSlot, setTopbarSlot] = useState<HTMLDivElement | null>(null)
   const [dialog, setDialog] = useState<'new' | 'settings' | null>(null)
   const [justCreated, setJustCreated] = useState<string | null>(null)
+  const [authorName, setAuthorName] = useState('')
+  useEffect(() => {
+    api
+      .settings()
+      .then((s) => setAuthorName(s.authorName))
+      .catch(() => {}) // comments just go without a name
+  }, [])
   const [mode, setMode] = useState<ViewMode>('rich')
   const [menu, setMenu] = useState<{ x: number; y: number; file: DocInfo } | null>(null)
   const [deleting, setDeleting] = useState<DocInfo | null>(null)
@@ -286,6 +293,7 @@ export function App() {
                 onEditor={setEditor}
                 topbarSlot={topbarSlot}
                 onCommentCount={(n) => setCommentCount(loaded.path, n)}
+                authorName={authorName}
                 initialMode={mode}
                 onModeChange={setMode}
               />
@@ -324,6 +332,7 @@ export function App() {
             await flushRef.current?.()
           }}
           onFolderChanged={onFolderChanged}
+          onAuthorChanged={setAuthorName}
         />
       )}
     </div>

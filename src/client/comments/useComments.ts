@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { Editor } from '@tiptap/react'
-import { api, MissingError, type Thread } from '../api'
+import { api, MissingError, type Author, type Thread } from '../api'
 import { anchorFor, buildIndex, locate } from './anchor'
 import {
   commentsKey,
@@ -27,10 +27,13 @@ interface Options {
   wide: boolean
   /** False while the doc is shown as raw Markdown: no new comments then. */
   enabled: boolean
+  /** Put on new comments and replies (left off when empty). */
+  authorName: string
   onOpenCount: (count: number) => void
 }
 
-export function useComments({ editor, docPath, controller, wide, enabled, onOpenCount }: Options) {
+export function useComments({ editor, docPath, controller, wide, enabled, authorName, onOpenCount }: Options) {
+  const me = (): Author | undefined => (authorName.trim() ? { name: authorName.trim(), type: 'person' } : undefined)
   const [threads, setThreads] = useState<Thread[]>([])
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -197,7 +200,7 @@ export function useComments({ editor, docPath, controller, wide, enabled, onOpen
         anchor: anchorFor(editor.state.doc, r.from, r.to),
         status: 'open',
         createdAt: now,
-        comments: [{ id: crypto.randomUUID(), body, createdAt: now }],
+        comments: [{ id: crypto.randomUUID(), body, createdAt: now, author: me() }],
       }
       dispatch({ type: 'remove', id: DRAFT_ID })
       dispatch({ type: 'add', id: thread.id, range: { from: r.from, to: r.to, kind: r.kind } })
@@ -205,7 +208,7 @@ export function useComments({ editor, docPath, controller, wide, enabled, onOpen
       setDraft(null)
       setActive(thread.id)
     },
-    [editor, draft, dispatch, cancelDraft],
+    [editor, draft, dispatch, cancelDraft, authorName],
   )
 
   /** Before the doc's content is replaced: record where every thread's text is right now. */
@@ -231,7 +234,7 @@ export function useComments({ editor, docPath, controller, wide, enabled, onOpen
   const reply = (id: string, body: string) =>
     update(id, (t) => ({
       ...t,
-      comments: [...t.comments, { id: crypto.randomUUID(), body, createdAt: new Date().toISOString() }],
+      comments: [...t.comments, { id: crypto.randomUUID(), body, createdAt: new Date().toISOString(), author: me() }],
     }))
 
   const resolve = (id: string) => {

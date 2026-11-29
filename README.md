@@ -46,7 +46,8 @@ The basics:
 - New doc is at the top of the sidebar, with a blank option and a design doc template.
 - Right-click a doc in the sidebar to delete it. It asks you to confirm twice.
 - The Markdown toggle in the top bar shows the raw file, which you can edit directly.
-- Settings, at the bottom of the sidebar, is where you change the docs folder and theme.
+- Settings, at the bottom of the sidebar, is where you change your name, the docs folder and theme.
+  Your name goes on your comments and defaults to your git name.
 
 ## How files are stored
 

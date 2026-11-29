@@ -52,12 +52,14 @@ interface Props {
   /** Top-bar spot for the comments button. */
   topbarSlot: HTMLElement | null
   onCommentCount: (open: number) => void
+  /** Put on new comments and replies. */
+  authorName: string
   /** Which view to open in; the toggle in the top bar switches it. */
   initialMode: ViewMode
   onModeChange: (mode: ViewMode) => void
 }
 
-export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount, initialMode, onModeChange }: Props) {
+export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount, authorName, initialMode, onModeChange }: Props) {
   // Front matter and line endings, kept aside while the body is edited (updated when the raw
   // Markdown view changes them).
   const envelope = useRef<MarkdownEnvelope>(null!)
@@ -227,6 +229,7 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
     controller: commentsController,
     wide,
     enabled: mode === 'rich',
+    authorName,
     onOpenCount: onCommentCount,
   })
   const openCount = comments.threads.filter((t) => t.status === 'open').length

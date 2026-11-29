@@ -6,10 +6,43 @@ import { HttpError } from './files.js'
 
 /**
  * User settings, kept in ~/.inkwell/config.json (override with INKWELL_CONFIG).
- * Today that's just the docs folder: where `inkwell` opens when run without a path.
+ * The docs folder is where `inkwell` opens when run without a path; the author name is put on
+ * your comments (unset means "use the default", see defaultAuthorName).
  */
 export interface Config {
   docsFolder: string
+  authorName?: string
+}
+
+let cachedDefaultAuthor: string | undefined
+
+/** Your git user.name, or your login name if git has none. */
+export function defaultAuthorName(): string {
+  if (cachedDefaultAuthor !== undefined) return cachedDefaultAuthor
+  let name = ''
+  try {
+    name = execFileSync('git', ['config', '--get', 'user.name'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 3000,
+      windowsHide: true,
+    }).trim()
+  } catch {
+    // git missing or no name set
+  }
+  if (!name) {
+    try {
+      name = os.userInfo().username
+    } catch {
+      // no user info
+    }
+  }
+  cachedDefaultAuthor = name || 'You'
+  return cachedDefaultAuthor
+}
+
+export function authorNameOf(config: Config): string {
+  return config.authorName || defaultAuthorName()
 }
 
 export function configPath(): string {
@@ -44,7 +77,10 @@ export function defaultDocsFolder(): string {
 export async function loadConfig(): Promise<Config> {
   try {
     const raw = JSON.parse(await fs.readFile(configPath(), 'utf8'))
-    if (typeof raw?.docsFolder === 'string' && path.isAbsolute(raw.docsFolder)) return { docsFolder: raw.docsFolder }
+    const docsFolder =
+      typeof raw?.docsFolder === 'string' && path.isAbsolute(raw.docsFolder) ? raw.docsFolder : defaultDocsFolder()
+    const authorName = typeof raw?.authorName === 'string' && raw.authorName.trim() ? raw.authorName.trim() : undefined
+    return { docsFolder, authorName }
   } catch {
     // missing or unreadable: use defaults
   }

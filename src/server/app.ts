@@ -1,7 +1,16 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { Hono } from 'hono'
-import { configPath, defaultDocsFolder, listFolders, loadConfig, prepareFolder, saveConfig } from './config.js'
+import {
+  authorNameOf,
+  configPath,
+  defaultAuthorName,
+  defaultDocsFolder,
+  listFolders,
+  loadConfig,
+  prepareFolder,
+  saveConfig,
+} from './config.js'
 import {
   assertDocExists,
   createDoc,
@@ -82,26 +91,42 @@ export function createApp({ root: startRoot, clientDir, initialDoc: startDoc }: 
     const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 200) : 'Untitled'
     const template = TEMPLATES[typeof body.template === 'string' ? body.template : 'blank']
     if (!template) throw new HttpError(400, 'Unknown template')
-    const rel = await createDoc(root, root, title, template(title))
+    const rel = await createDoc(root, root, title, template(title, authorNameOf(await loadConfig())))
     return c.json({ path: rel }, 201)
   })
 
-  const settings = async () => ({
-    docsFolder: (await loadConfig()).docsFolder,
-    defaultDocsFolder: defaultDocsFolder(),
-    configPath: configPath(),
-    root,
-  })
+  const settings = async () => {
+    const config = await loadConfig()
+    return {
+      docsFolder: config.docsFolder,
+      authorName: authorNameOf(config),
+      defaultAuthorName: defaultAuthorName(),
+      defaultDocsFolder: defaultDocsFolder(),
+      configPath: configPath(),
+      root,
+    }
+  }
 
   app.get('/api/settings', async (c) => c.json(await settings()))
 
-  /** Set the docs folder (created if missing) and switch to it. */
+  /**
+   * Change settings. A new docs folder is created if missing and switched to. An empty author
+   * name goes back to the default (your git user.name).
+   */
   app.put('/api/settings', async (c) => {
-    const body = await c.req.json<{ docsFolder?: unknown }>()
-    const docsFolder = await prepareFolder(body.docsFolder)
-    await saveConfig({ ...(await loadConfig()), docsFolder })
-    root = docsFolder
-    initialDoc = undefined
+    const body = await c.req.json<{ docsFolder?: unknown; authorName?: unknown }>()
+    const config = await loadConfig()
+    if (body.authorName !== undefined) {
+      if (typeof body.authorName !== 'string') throw new HttpError(400, 'Name must be text')
+      const name = body.authorName.trim().slice(0, 80)
+      config.authorName = name && name !== defaultAuthorName() ? name : undefined
+    }
+    if (body.docsFolder !== undefined) config.docsFolder = await prepareFolder(body.docsFolder)
+    await saveConfig(config)
+    if (body.docsFolder !== undefined) {
+      root = config.docsFolder
+      initialDoc = undefined
+    }
     return c.json(await settings())
   })
 

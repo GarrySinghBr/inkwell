@@ -26,6 +26,10 @@ export class MissingError extends Error {}
 export interface Settings {
   /** Where `inkwell` opens with no path, and where new docs go after you pick it. */
   docsFolder: string
+  /** Put on your comments. */
+  authorName: string
+  /** What authorName falls back to: your git user.name. */
+  defaultAuthorName: string
   defaultDocsFolder: string
   configPath: string
   /** The folder Inkwell is showing right now. */
@@ -42,10 +46,18 @@ export type TemplateId = 'blank' | 'design-doc'
 
 // ---------- Comments ----------
 
+export interface Author {
+  name: string
+  /** 'ai' marks comments written by an assistant, so they can be told apart from people's. */
+  type: 'person' | 'ai'
+}
+
 export interface Comment {
   id: string
   body: string
   createdAt: string
+  /** Missing on comments made before authors were recorded. */
+  author?: Author
 }
 
 /** Where a thread points in the doc: the exact text plus a little context to find it again. */
@@ -86,7 +98,8 @@ export const api = {
   createDoc: (title: string, template: TemplateId) =>
     request<{ path: string }>('/api/doc', json('POST', { title, template })),
   settings: () => request<Settings>('/api/settings'),
-  saveSettings: (docsFolder: string) => request<Settings>('/api/settings', json('PUT', { docsFolder })),
+  saveSettings: (patch: { docsFolder?: string; authorName?: string }) =>
+    request<Settings>('/api/settings', json('PUT', patch)),
   folders: (path?: string) =>
     request<FolderListing>(`/api/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
   workspace: () => request<Workspace>('/api/workspace'),

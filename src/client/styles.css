@@ -1692,3 +1692,27 @@ kbd {
 .bubble .bubble-comment svg {
   color: var(--comment-line);
 }
+
+/* ---------- Comment authors ---------- */
+.comment-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.comment-author + span::before {
+  content: '·';
+  margin-right: 6px;
+}
+
+.ai-badge {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
