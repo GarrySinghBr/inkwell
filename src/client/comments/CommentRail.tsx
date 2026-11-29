@@ -51,6 +51,8 @@ export function CommentRail({ editor, comments, layoutEl }: Props) {
       .map((t) => ({ id: t.id, thread: t, kind: t.kind })),
     ...(comments.draft && ranges.has(DRAFT_ID) ? [{ id: DRAFT_ID, thread: undefined, kind: comments.draft.kind }] : []),
   ]
+    // Top to bottom, so Tab moves through the cards in reading order.
+    .sort((a, b) => ranges.get(a.id)!.from - ranges.get(b.id)!.from)
 
   // Positions are computed during render from the editor's current layout (a read-only DOM
   // query) and the card heights measured last time, so a card appears in place immediately.

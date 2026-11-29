@@ -1612,3 +1612,19 @@ kbd {
     min-width: 96px;
   }
 }
+
+/* ---------- Keyboard focus ---------- */
+.thread-card:focus-visible,
+.icon-btn:focus-visible,
+.mini-btn:focus-visible,
+.btn:focus-visible,
+.file-item:focus-visible,
+.template-card:focus-visible,
+.mode-toggle button:focus-visible,
+.segmented button:focus-visible,
+.bubble button:focus-visible,
+.block-picker-btn:focus-visible,
+.link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

@@ -34,6 +34,10 @@ export const ThreadCard = forwardRef<HTMLDivElement, ThreadCardProps>(function T
         if (!active && !(e.target as HTMLElement).closest('button, textarea')) props.onActivate()
       }}
       onFocus={() => !active && props.onActivate()}
+      // Reachable with Tab: focusing a card opens it, like clicking it.
+      tabIndex={0}
+      role="group"
+      aria-label={`${isDraft ? 'New comment' : kind === 'block' ? 'Note' : 'Comment'} on: ${quote || 'empty text'}`}
     >
       <div className="thread-head">
         <div className="thread-quote" title={quote}>
