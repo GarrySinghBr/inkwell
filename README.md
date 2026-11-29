@@ -49,6 +49,22 @@ The basics:
 - Settings, at the bottom of the sidebar, is where you change your name, the docs folder and theme.
   Your name goes on your comments and defaults to your git name.
 
+## Ink Agent
+
+The Ink Agent button in the top bar opens a chat on the right. You can ask it about the doc, or
+have it write and edit: draft a section, reword the text you've selected, or review the doc and
+leave comments in the margin. Its edits land in the doc straight away and `Ctrl+Z` undoes them.
+
+It runs on a model on your own computer, through any OpenAI-style server: Ollama, LM Studio or
+llama.cpp. Nothing is sent anywhere else. With Ollama:
+
+```sh
+ollama pull qwen2.5:7b
+```
+
+Then open Ink Agent, check the server address (`http://localhost:11434/v1` for Ollama) and
+pick the model. A 7–8B model runs well on a GPU with 8 GB of memory.
+
 ## How files are stored
 
 Each doc is a normal `.md` file. Comments are kept next to it in `name.md.comments.json`, so the

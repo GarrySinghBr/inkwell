@@ -25,6 +25,7 @@ import {
   writeDoc,
 } from './files.js'
 import { TEMPLATES } from './templates.js'
+import { aiStatus, proxyChat, saveAi } from './ai.js'
 
 export interface AppOptions {
   /** Absolute path of the folder whose Markdown files Inkwell edits. */
@@ -129,6 +130,10 @@ export function createApp({ root: startRoot, clientDir, initialDoc: startDoc }: 
     }
     return c.json(await settings())
   })
+
+  app.get('/api/ai', async (c) => c.json(await aiStatus()))
+  app.put('/api/ai', async (c) => c.json(await saveAi(await c.req.json())))
+  app.post('/api/ai/chat', proxyChat)
 
   app.get('/api/folders', async (c) => {
     const requested = c.req.query('path') || path.dirname((await loadConfig()).docsFolder)

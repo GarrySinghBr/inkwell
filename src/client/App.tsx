@@ -9,11 +9,14 @@ import {
   PanelLeft,
   PenLine,
   Settings as SettingsIcon,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 import { api, type DocInfo, type LoadedDoc, type Workspace } from './api'
 import { BlockPicker } from './BlockPicker'
+import { ChatPane } from './ai/ChatPane'
+import type { DocBridge } from './ai/tools'
 import { ContextMenu } from './ContextMenu'
 import { DeleteDocDialog } from './DeleteDocDialog'
 import { DocEditor, type SaveStatus, type ViewMode } from './DocEditor'
@@ -59,6 +62,21 @@ export function App() {
       .catch(() => {}) // comments just go without a name
   }, [])
   const [mode, setMode] = useState<ViewMode>('rich')
+  const [chatOpen, setChatOpen] = useState(() => {
+    try {
+      return localStorage.getItem('inkwell:chat') === 'open'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem('inkwell:chat', chatOpen ? 'open' : 'closed')
+    } catch {
+      // storage unavailable
+    }
+  }, [chatOpen])
+  const bridgeRef = useRef<DocBridge | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; file: DocInfo } | null>(null)
   const [deleting, setDeleting] = useState<DocInfo | null>(null)
 
@@ -264,6 +282,16 @@ export function App() {
           <div className="doc-path">{current ?? ''}</div>
           {editor && !editor.isDestroyed && mode === 'rich' && <BlockPicker editor={editor} />}
           <div className="topbar-slot" ref={setTopbarSlot} />
+          <button
+            type="button"
+            className={`icon-btn assistant-btn${chatOpen ? ' is-on' : ''}`}
+            title="Ink Agent"
+            aria-pressed={chatOpen}
+            onClick={() => setChatOpen((o) => !o)}
+          >
+            <Sparkles size={16} />
+            <span>Ink Agent</span>
+          </button>
           {current && <StatusPill status={status} />}
         </header>
 
@@ -294,6 +322,7 @@ export function App() {
                 topbarSlot={topbarSlot}
                 onCommentCount={(n) => setCommentCount(loaded.path, n)}
                 authorName={authorName}
+                bridgeRef={bridgeRef}
                 initialMode={mode}
                 onModeChange={setMode}
               />
@@ -301,6 +330,16 @@ export function App() {
           </div>
         </div>
       </main>
+
+      {chatOpen && (
+        <ChatPane
+          docPath={current}
+          editor={editor}
+          bridgeRef={bridgeRef}
+          canEdit={mode === 'rich'}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
 
       {dialog === 'new' && workspace && (
         <NewDocDialog workspace={workspace} onClose={() => setDialog(null)} onCreated={(p) => void onCreated(p)} />

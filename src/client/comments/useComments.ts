@@ -211,6 +211,23 @@ export function useComments({ editor, docPath, controller, wide, enabled, author
     [editor, draft, dispatch, cancelDraft, authorName],
   )
 
+  /** Post a finished comment on a range straight away (used by the assistant). */
+  const addComment = (from: number, to: number, body: string, author: Author) => {
+    if (!editor || editor.isDestroyed || to <= from) return false
+    const now = new Date().toISOString()
+    const thread: Thread = {
+      id: crypto.randomUUID(),
+      kind: 'text',
+      anchor: anchorFor(editor.state.doc, from, to),
+      status: 'open',
+      createdAt: now,
+      comments: [{ id: crypto.randomUUID(), body, createdAt: now, author }],
+    }
+    dispatch({ type: 'add', id: thread.id, range: { from, to, kind: 'text' } })
+    setThreads((ts) => [...ts, thread])
+    return true
+  }
+
   /** Before the doc's content is replaced: record where every thread's text is right now. */
   const freeze = () => {
     if (draft) cancelDraft()
@@ -267,6 +284,7 @@ export function useComments({ editor, docPath, controller, wide, enabled, author
   return {
     /** Save any pending comment changes now. */
     flush: saveNow,
+    addComment,
     freeze,
     relocate,
     threads,

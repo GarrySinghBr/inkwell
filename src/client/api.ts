@@ -42,6 +42,14 @@ export interface FolderListing {
   dirs: string[]
 }
 
+export interface AiStatus {
+  baseUrl: string
+  model: string
+  reachable: boolean
+  models: string[]
+  error: string | null
+}
+
 export type TemplateId = 'blank' | 'design-doc'
 
 // ---------- Comments ----------
@@ -98,6 +106,8 @@ export const api = {
   createDoc: (title: string, template: TemplateId) =>
     request<{ path: string }>('/api/doc', json('POST', { title, template })),
   settings: () => request<Settings>('/api/settings'),
+  aiStatus: () => request<AiStatus>('/api/ai'),
+  saveAi: (patch: { baseUrl?: string; model?: string }) => request<AiStatus>('/api/ai', json('PUT', patch)),
   saveSettings: (patch: { docsFolder?: string; authorName?: string }) =>
     request<Settings>('/api/settings', json('PUT', patch)),
   folders: (path?: string) =>

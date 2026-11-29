@@ -12,6 +12,14 @@ import { HttpError } from './files.js'
 export interface Config {
   docsFolder: string
   authorName?: string
+  /** The local model the assistant uses (see ai.ts). */
+  ai?: AiConfig
+}
+
+export interface AiConfig {
+  /** An OpenAI-style API, e.g. http://localhost:11434/v1 for Ollama. */
+  baseUrl: string
+  model: string
 }
 
 let cachedDefaultAuthor: string | undefined
@@ -80,7 +88,11 @@ export async function loadConfig(): Promise<Config> {
     const docsFolder =
       typeof raw?.docsFolder === 'string' && path.isAbsolute(raw.docsFolder) ? raw.docsFolder : defaultDocsFolder()
     const authorName = typeof raw?.authorName === 'string' && raw.authorName.trim() ? raw.authorName.trim() : undefined
-    return { docsFolder, authorName }
+    const ai =
+      typeof raw?.ai?.baseUrl === 'string' && typeof raw?.ai?.model === 'string'
+        ? { baseUrl: raw.ai.baseUrl, model: raw.ai.model }
+        : undefined
+    return { docsFolder, authorName, ai }
   } catch {
     // missing or unreadable: use defaults
   }

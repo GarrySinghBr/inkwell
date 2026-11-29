@@ -22,6 +22,7 @@ import {
 import { api, ConflictError, MissingError, type LoadedDoc } from './api'
 import { joinMarkdown, splitMarkdown, type MarkdownEnvelope } from './markdown'
 import { BlankLineParagraph } from './paragraph'
+import type { DocBridge } from './ai/tools'
 import { SlashCommand } from './SlashCommand'
 import { CommentRail } from './comments/CommentRail'
 import { CommentsPanel } from './comments/CommentsPanel'
@@ -54,12 +55,14 @@ interface Props {
   onCommentCount: (open: number) => void
   /** Put on new comments and replies. */
   authorName: string
+  /** Filled in by this component so the assistant can edit the doc (null in the Markdown view). */
+  bridgeRef: MutableRefObject<DocBridge | null>
   /** Which view to open in; the toggle in the top bar switches it. */
   initialMode: ViewMode
   onModeChange: (mode: ViewMode) => void
 }
 
-export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount, authorName, initialMode, onModeChange }: Props) {
+export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEditor, topbarSlot, onCommentCount, authorName, bridgeRef, initialMode, onModeChange }: Props) {
   // Front matter and line endings, kept aside while the body is edited (updated when the raw
   // Markdown view changes them).
   const envelope = useRef<MarkdownEnvelope>(null!)
@@ -233,6 +236,8 @@ export function DocEditor({ doc, autoFocus, onStatus, flushRef, onReload, onEdit
     onOpenCount: onCommentCount,
   })
   const openCount = comments.threads.filter((t) => t.status === 'open').length
+  bridgeRef.current = editor && !editor.isDestroyed && mode === 'rich' ? { editor, addComment: comments.addComment } : null
+  useEffect(() => () => void (bridgeRef.current = null), [bridgeRef])
 
   const switchMode = async (next: ViewMode) => {
     const editor = editorRef.current
