@@ -740,7 +740,8 @@ button {
   transition: background 0.15s;
 }
 
-.prose .comment-block::before {
+/* Top-level paragraphs: a bar in the left margin. */
+.prose > .comment-block::before {
   content: '';
   position: absolute;
   left: -14px;
@@ -753,6 +754,14 @@ button {
 
 .prose .comment-block.is-active {
   background: var(--comment-bg);
+}
+
+/* Inside a list, task, quote or table the margin holds the bullet or checkbox, so draw the
+   bar inside the block's own box instead of over the marker. */
+.prose :not(.prose) > .comment-block {
+  padding-left: 8px;
+  margin-left: -2px;
+  box-shadow: inset 3px 0 0 var(--comment-line);
 }
 
 /* ---------- Comments: side rail ---------- */
