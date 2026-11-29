@@ -241,8 +241,8 @@ export function useComments({ editor, docPath, controller, wide, enabled, onOpen
 
   const reopen = (id: string) => update(id, (t) => ({ ...t, status: 'open', resolvedAt: undefined }))
 
+  // The card asks for a second click first (see ThreadCard).
   const deleteThread = (id: string) => {
-    if (!window.confirm('Delete this comment thread?')) return
     dispatch({ type: 'remove', id })
     setThreads((ts) => ts.filter((t) => t.id !== id))
     setActive((a) => (a === id ? null : a))

@@ -1628,3 +1628,53 @@ kbd {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* ---------- Link field in the selection menu ---------- */
+.bubble-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bubble-link input {
+  width: 240px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.bubble-link input:focus {
+  border-color: var(--accent);
+}
+
+.bubble .bubble-text-btn {
+  width: auto;
+  padding: 0 9px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* ---------- Two-click thread delete ---------- */
+.thread-actions.is-confirming {
+  opacity: 1;
+}
+
+.mini-btn.mini-danger {
+  width: auto;
+  padding: 0 8px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mini-btn.mini-danger:hover {
+  background: var(--danger);
+  opacity: 0.88;
+}

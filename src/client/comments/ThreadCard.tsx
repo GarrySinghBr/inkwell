@@ -24,6 +24,11 @@ export const ThreadCard = forwardRef<HTMLDivElement, ThreadCardProps>(function T
   const { thread, kind, quote, active, detached, style } = props
   const isDraft = !thread
   const resolved = thread?.status === 'resolved'
+  // Deleting takes two clicks: the trash icon arms it, then "Delete" confirms.
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  useEffect(() => {
+    if (!active) setConfirmDelete(false)
+  }, [active])
 
   return (
     <div
@@ -44,7 +49,23 @@ export const ThreadCard = forwardRef<HTMLDivElement, ThreadCardProps>(function T
           {kind === 'block' && <Pilcrow size={12} />}
           <span>{quote || 'Empty'}</span>
         </div>
-        {thread && (
+        {thread && confirmDelete && (
+          <div className="thread-actions is-confirming">
+            <button
+              type="button"
+              className="mini-btn mini-danger"
+              autoFocus
+              onClick={props.onDelete}
+              onKeyDown={(e) => e.key === 'Escape' && setConfirmDelete(false)}
+            >
+              Delete
+            </button>
+            <button type="button" className="mini-btn" title="Keep it" onClick={() => setConfirmDelete(false)}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        {thread && !confirmDelete && (
           <div className="thread-actions">
             {resolved ? (
               <button type="button" className="mini-btn" title="Reopen" onClick={props.onReopen}>
@@ -55,7 +76,7 @@ export const ThreadCard = forwardRef<HTMLDivElement, ThreadCardProps>(function T
                 <Check size={15} />
               </button>
             )}
-            <button type="button" className="mini-btn" title="Delete thread" onClick={props.onDelete}>
+            <button type="button" className="mini-btn" title="Delete thread" onClick={() => setConfirmDelete(true)}>
               <Trash2 size={14} />
             </button>
           </div>

@@ -425,12 +425,30 @@ function FormatMenu({ editor, onComment }: { editor: Editor; onComment: () => vo
   })
 
   const chain = () => editor.chain().focus()
+
+  // Editing a link swaps the buttons for a URL field (null = not editing).
+  const [linkDraft, setLinkDraft] = useState<string | null>(null)
+  const hadLink = useRef(false)
+  useEffect(() => {
+    const close = () => setLinkDraft(null)
+    editor.on('selectionUpdate', close)
+    return () => {
+      editor.off('selectionUpdate', close)
+    }
+  }, [editor])
   const setLink = () => {
     const prev = editor.getAttributes('link').href as string | undefined
-    const href = window.prompt('Link URL', prev ?? 'https://')
-    if (href === null) return
+    hadLink.current = !!prev
+    setLinkDraft(prev ?? '')
+  }
+  const applyLink = (href: string) => {
+    setLinkDraft(null)
     if (href.trim() === '') chain().extendMarkRange('link').unsetLink().run()
     else chain().extendMarkRange('link').setLink({ href: href.trim() }).run()
+  }
+  const cancelLink = () => {
+    setLinkDraft(null)
+    editor.commands.focus()
   }
 
   const items = [
@@ -449,7 +467,38 @@ function FormatMenu({ editor, onComment }: { editor: Editor; onComment: () => vo
 
   return (
     <BubbleMenu editor={editor} className="bubble" shouldShow={shouldShowMenu}>
-      {items.map((item, i) =>
+      {linkDraft !== null ? (
+        <form
+          className="bubble-link"
+          onSubmit={(e) => {
+            e.preventDefault()
+            applyLink(linkDraft)
+          }}
+        >
+          <input
+            autoFocus
+            value={linkDraft}
+            placeholder="Paste or type a link"
+            aria-label="Link address"
+            onChange={(e) => setLinkDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                cancelLink()
+              }
+            }}
+          />
+          <button type="submit" className="bubble-text-btn">
+            Apply
+          </button>
+          {hadLink.current && (
+            <button type="button" className="bubble-text-btn" onClick={() => applyLink('')}>
+              Remove
+            </button>
+          )}
+        </form>
+      ) : (
+        items.map((item, i) =>
         item === 'sep' ? (
           <span key={i} className="bubble-sep" />
         ) : (
@@ -465,6 +514,7 @@ function FormatMenu({ editor, onComment }: { editor: Editor; onComment: () => vo
             <item.icon size={16} strokeWidth={2} />
           </button>
         ),
+        )
       )}
     </BubbleMenu>
   )
